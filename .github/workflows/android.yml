@@ -20,7 +20,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.2"
+          flutter-version: "3.50.4"
           cache: true
 
       - name: Decode keystore
@@ -33,6 +33,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Run tests
+        run: flutter test
 
       - name: Verify version has a build number
         run: |
@@ -49,6 +52,48 @@ jobs:
 
       - name: Build APK
         run: flutter build apk --release --split-per-abi
+
+      - name: Verify per-ABI version codes
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
+          build_number="${version##*+}"
+          case "$build_number" in
+            ''|*[!0-9]*)
+              echo "::error::Build number '$build_number' is not a positive decimal integer."
+              exit 1
+              ;;
+          esac
+          if ((10#$build_number <= 0)); then
+            echo "::error::Build number '$build_number' must be positive."
+            exit 1
+          fi
+
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          aapt2=$(find "$sdk/build-tools" -type f \( -name aapt2 -o -name aapt2.exe \) | sort -V | tail -n 1)
+          if [ -z "$aapt2" ]; then
+            echo "::error::aapt2 was not found under $sdk/build-tools."
+            exit 1
+          fi
+
+          # Flutter 3.50 applies these per-ABI offsets to the base build number.
+          for spec in armeabi-v7a:1000 arm64-v8a:2000 x86_64:4000; do
+            abi="${spec%%:*}"
+            offset="${spec##*:}"
+            apk="build/app/outputs/flutter-apk/app-${abi}-release.apk"
+            if [ ! -f "$apk" ]; then
+              echo "::error::Missing split APK for $abi: $apk"
+              exit 1
+            fi
+            actual=$("$aapt2" dump badging "$apk" | sed -nE "s/^package:.*versionCode='([0-9]+)'.*/\1/p")
+            expected=$((10#$build_number + offset))
+            if [ "$actual" != "$expected" ]; then
+              echo "::error::$abi versionCode is '$actual', expected '$expected'."
+              exit 1
+            fi
+            echo "$abi versionCode=$actual"
+          done
 
       - name: Show resolved version
         run: cat android/local.properties
