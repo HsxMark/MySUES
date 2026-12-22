@@ -37,39 +37,39 @@ jobs:
       - name: Run tests
         run: flutter test
 
-      - name: Verify version has a build number
-        run: |
-          version=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
-          echo "pubspec version: $version"
-          case "$version" in
-            *+[0-9]*) ;;
-            *)
-              echo "::error::pubspec.yaml version '$version' has no '+build-number' suffix."
-              echo "::error::Android versionCode would silently fall back to 1 and the store will reject the upgrade."
-              exit 1
-              ;;
-          esac
-
-      - name: Build APK
-        run: flutter build apk --release --split-per-abi
-
-      - name: Verify per-ABI version codes
+      - name: Verify unified version
+        id: version
         shell: bash
         run: |
           set -euo pipefail
           version=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
-          build_number="${version##*+}"
-          case "$build_number" in
-            ''|*[!0-9]*)
-              echo "::error::Build number '$build_number' is not a positive decimal integer."
-              exit 1
-              ;;
-          esac
-          if ((10#$build_number <= 0)); then
-            echo "::error::Build number '$build_number' must be positive."
+          echo "pubspec version: $version"
+          if [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)\+([1-9][0-9]*)$ ]]; then
+            echo "::error::pubspec.yaml version '$version' must be a numeric A.B.C version plus a positive integer build number."
             exit 1
           fi
+          version_name="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+          build_number="${BASH_REMATCH[4]}"
+          if ((build_number > 2100000000)); then
+            echo "::error::Build number '$build_number' exceeds Google Play's 2100000000 versionCode limit."
+            exit 1
+          fi
+          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
+          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
 
+      - name: Build universal APK
+        run: flutter build apk --release --no-pub
+
+      - name: Build Google Play App Bundle
+        run: flutter build appbundle --release --no-pub
+
+      - name: Verify universal APK version
+        shell: bash
+        env:
+          EXPECTED_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          EXPECTED_VERSION_CODE: ${{ steps.version.outputs.build_number }}
+        run: |
+          set -euo pipefail
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
           aapt2=$(find "$sdk/build-tools" -type f \( -name aapt2 -o -name aapt2.exe \) | sort -V | tail -n 1)
           if [ -z "$aapt2" ]; then
@@ -77,29 +77,60 @@ jobs:
             exit 1
           fi
 
-          # Flutter 3.50 applies these per-ABI offsets to the base build number.
-          for spec in armeabi-v7a:1000 arm64-v8a:2000 x86_64:4000; do
-            abi="${spec%%:*}"
-            offset="${spec##*:}"
-            apk="build/app/outputs/flutter-apk/app-${abi}-release.apk"
-            if [ ! -f "$apk" ]; then
-              echo "::error::Missing split APK for $abi: $apk"
-              exit 1
-            fi
-            actual=$("$aapt2" dump badging "$apk" | sed -nE "s/^package:.*versionCode='([0-9]+)'.*/\1/p")
-            expected=$((10#$build_number + offset))
-            if [ "$actual" != "$expected" ]; then
-              echo "::error::$abi versionCode is '$actual', expected '$expected'."
-              exit 1
-            fi
-            echo "$abi versionCode=$actual"
-          done
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          if [ ! -f "$apk" ]; then
+            echo "::error::Missing universal APK: $apk"
+            exit 1
+          fi
+
+          badging=$("$aapt2" dump badging "$apk")
+          actual_code=$(printf '%s\n' "$badging" | sed -nE "s/^package:.*versionCode='([0-9]+)'.*/\1/p")
+          actual_name=$(printf '%s\n' "$badging" | sed -nE "s/^package:.*versionName='([^']+)'.*/\1/p")
+          if [ "$actual_code" != "$EXPECTED_VERSION_CODE" ] || [ "$actual_name" != "$EXPECTED_VERSION_NAME" ]; then
+            echo "::error::Universal APK is $actual_name ($actual_code), expected $EXPECTED_VERSION_NAME ($EXPECTED_VERSION_CODE)."
+            exit 1
+          fi
+          echo "universal APK: versionName=$actual_name versionCode=$actual_code"
+
+      - name: Verify Google Play App Bundle version
+        shell: bash
+        env:
+          EXPECTED_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          EXPECTED_VERSION_CODE: ${{ steps.version.outputs.build_number }}
+        run: |
+          set -euo pipefail
+          bundle="build/app/outputs/bundle/release/app-release.aab"
+          if [ ! -f "$bundle" ]; then
+            echo "::error::Missing Google Play App Bundle: $bundle"
+            exit 1
+          fi
+
+          bundletool="$RUNNER_TEMP/bundletool-all-1.18.3.jar"
+          curl --fail --location --silent --show-error --retry 3 \
+            "https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar" \
+            --output "$bundletool"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $bundletool" | sha256sum -c -
+
+          manifest=$(java -jar "$bundletool" dump manifest --bundle "$bundle")
+          actual_code=$(printf '%s\n' "$manifest" | sed -nE 's/.*android:versionCode="([0-9]+)".*/\1/p' | head -n 1)
+          actual_name=$(printf '%s\n' "$manifest" | sed -nE 's/.*android:versionName="([^"]+)".*/\1/p' | head -n 1)
+          if [ "$actual_code" != "$EXPECTED_VERSION_CODE" ] || [ "$actual_name" != "$EXPECTED_VERSION_NAME" ]; then
+            echo "::error::Google Play App Bundle is $actual_name ($actual_code), expected $EXPECTED_VERSION_NAME ($EXPECTED_VERSION_CODE)."
+            exit 1
+          fi
+          echo "Google Play AAB: versionName=$actual_name versionCode=$actual_code"
 
       - name: Show resolved version
         run: cat android/local.properties
 
-      - name: Upload APK
+      - name: Upload universal APK
         uses: actions/upload-artifact@v4
         with:
-          name: release-android
-          path: build/app/outputs/flutter-apk/*-release.apk
+          name: release-universal-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Upload Google Play App Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-google-play-aab
+          path: build/app/outputs/bundle/release/app-release.aab

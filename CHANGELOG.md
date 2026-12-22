@@ -2,6 +2,12 @@
 
 MySUES follows [Semantic Versioning 2.0.0](http://semver.org/).
 
+## 1.2.3
+
+`2026-12-23`
+
+- 🛠 Unify store versioning around one global build number: set `1.2.3+8004`, ship a Google Play App Bundle and a single universal APK so Android, Huawei and Apple no longer receive different release build numbers. @HsxMark
+
 ## 1.2.2
 
 `2026-09-24`
