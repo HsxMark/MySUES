@@ -11,7 +11,7 @@
 - Gradle Wrapper 从 8.14 升级到 **9.5.0**，并固定官方分发包 SHA-256。
 - AGP 从 8.11.1 升级到 **9.3.1**；KGP 从 2.2.20 升级到 **2.4.20**。
 - CI 固定的 Flutter 从 3.47.2 统一到本机使用的 **3.50.4**。
-- 手动发布 workflow 增加 `flutter test`，随后按版本统一方案改为构建并校验 arm64-only APK 与 Google Play AAB，两者必须为 `1.2.3 (8004)`；新增 `Flutter_CI` 仅在手动触发时执行依赖解析、测试、仅以 analyzer error 为失败条件的静态检查与 debug APK 构建（不依赖签名 secrets）。所有 workflow 均已设为手动触发，不再由 push、PR 或 Release 事件自动启动。
+- 只保留既有的手动 `Flutter_Android` workflow，并把 `flutter test`、仅以 analyzer error 为失败条件的静态检查、正式签名构建、arm64-only ABI/版本校验及上传全部放在这个入口内。没有额外的 `Flutter_CI`，也不会由 push、PR 或 Release 事件自动启动。
 - Kotlin 2.4.20 把旧 `android {}`/`kotlinOptions` 用法提升为脚本编译错误，因此应用脚本已改为显式配置公开的 `ApplicationExtension`，Kotlin 编译目标改为 `kotlin.compilerOptions.jvmTarget = JVM_17`。`newDsl`、`builtInKotlin` 仍为 false，Java/Kotlin 目标仍为 17。
 - 升级后的依赖解析暴露了 `home_widget 0.9.0` 的动态 coroutines 请求会选中 `1.12.0-rc01` 预发布版，因此根脚本显式固定稳定版 **coroutines 1.11.0**、**WorkManager 2.12.0**；Glance 1.1.1 的原有固定规则保留。重新解析后 Android release 依赖图无预发布版本。
 - `flutter pub get` 在 Flutter 3.50.4 下自动更新了锁文件中的 SDK 约束依赖、分析器排除项、生成的本地化 delegates 与平台插件注册文件；这些是工具生成的配套变更。
@@ -40,7 +40,7 @@
 - `flutter analyze` 不是绿色全清，见上表；本提交没有顺手进行 57 个文件的 Material/Cupertino 迁移。
 - 构建与测试仍打印 `liquid_glass_renderer 0.2.0-dev.4` 的 SkSL/Windows shader 警告；该预览依赖不是本次升级引入的版本，但属于应单独处理、真机验证的现存风险。
 - Flutter 3.50.4 仍报告 app 与 10 个插件使用传统 KGP、两个 AGP opt-out 属性将来弃用；这些是后续内置 Kotlin/新 DSL 迁移项，不是本次构建失败。
-- 上一版工具链提交的 `Flutter_CI` 已在 GitHub Actions 成功完成；本轮版本调整仍需等待新提交的 CI 结果。真机/模拟器功能冒烟、macOS 上的 Xcode 27.1+ 归档与 iPhone Duo 测试仍待执行。
+- 真机/模拟器功能冒烟、macOS 上的 Xcode 27.1+ 归档与 iPhone Duo 测试仍待执行。
 
 ## 1. 决策摘要
 
@@ -215,7 +215,7 @@ AGP 9 默认启用内置 Kotlin 和新 DSL，但 Flutter 3.50 **仍然**向新�
 | Duo 铰链/摄像头语义未对齐 | 高，已确认能力缺口 | Flutter PR #193025 open，stable 不含；iOS displayFeatures 未填充 | 不依赖未合并功能；原生桥接或等正式版；验收以视觉/交互为主 |
 | Apple 发布素材/审核不符 | 中高 | 2027-04 起所有提交必须有 Duo 截图 | 增加 27.1 SDK、所有姿态截图、商品页预览、TestFlight/审核检查表 |
 | 本机 Flutter 3.50.4 与 CI 3.47.2 不一致 | 原为高，已处理 | 本机曾把旧版本组合判为低于错误门限；本次两侧统一为 3.50.4 | 后续继续用统一版本文件/FVM 约束开发机与 CI |
-| 缺少 iOS 与 PR 自动 CI | 流程取舍 | 已提供手动 `Flutter_CI`（测试、analyze-error、arm64 debug 构建）和手动 `Flutter_Android`；按项目所有者要求不设自动触发 | 需要时手动运行；增 macOS/Xcode 27.1 归档校验与 iPhone Duo 回归；release 签名继续只用 secrets |
+| 缺少 iOS 与 PR 自动 CI | 流程取舍 | 只有一个手动 `Flutter_Android` workflow，已整合测试、analyze-error 与正式构建；按项目所有者要求不设自动触发 | 需要时手动运行；增 macOS/Xcode 27.1 归档校验与 iPhone Duo 回归；release 签名继续只用 secrets |
 
 ## 5. 推荐实施顺序
 

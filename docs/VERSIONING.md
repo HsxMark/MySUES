@@ -120,11 +120,9 @@ Flutter 对 `flutter build apk --release --split-per-abi` 自动应用：
 5. 将校验通过的 APK 重命名为 `MySUESv{version_name}-arm64-v8a-release.apk`；
 6. 上传 `release-arm64-apk` artifact（压缩包中保留上述名称）与 `release-google-play-aab`，不发布 split APK。
 
-[.github/workflows/flutter_ci.yml](../.github/workflows/flutter_ci.yml) 继续负责测试、analyzer 错误检查和 arm64 debug 构建。
+仓库只保留 **一个** workflow：既有的 `.github/workflows/android.yml`（Actions 中显示为 `Flutter_Android`）。测试、analyzer 错误检查、正式签名构建、ABI/版本校验和上传都在这个手动入口内完成；没有额外的 `Flutter_CI` 或其他自动 workflow，不会因为 `git commit`、push、PR 更新或发布 GitHub Release 自动启动。
 
-### GitHub Release 自动附件
-
-所有 workflow 都只在**手动触发**时运行，不会因为 `git commit`、push、PR 更新或发布 GitHub Release 而自动启动。
+### GitHub Release 手动附件
 
 ### 手动运行与附加到 GitHub Release
 
