@@ -31,7 +31,7 @@ version: 1.2.3+8004
 | 渠道/产物 | 展示版本 | 构建号 / versionCode |
 |---|---|---:|
 | Google Play，上传 arm64 AAB（`build/app/outputs/bundle/release/app-release.aab`） | `1.2.3` | `8004` |
-| 华为 AppGallery、应用宝、官网或其他 Android 商店，上传单个 arm64 APK（`MySUES123-arm64-v8a.apk`） | `1.2.3` | `8004` |
+| 华为 AppGallery、应用宝、官网或其他 Android 商店，上传单个 arm64 APK（`MySUESv1.2.3-arm64-v8a-release.apk`） | `1.2.3` | `8004` |
 | Apple App Store / TestFlight，Runner | `1.2.3` | `8004` |
 | Apple 小组件扩展 `ScheduleWidget` | `1.2.3` | `8004` |
 | 应用内“关于”页 | `1.2.3 (8004)` | `8004` |
@@ -54,13 +54,13 @@ Apple 的两个 target 也从 Flutter 的 `Generated.xcconfig` 读取：
 
 ### APK 发布文件名
 
-Android 正式 APK 使用去掉展示版本小数点、带 ABI 的文件名：
+Android 正式 APK 沿用项目既有 GitHub Release 的命名风格：
 
 ```text
-MySUES{去掉小数点的展示版本}-arm64-v8a.apk
+MySUESv{展示版本}-arm64-v8a-release.apk
 ```
 
-当前 `1.2.3` 对应 `MySUES123-arm64-v8a.apk`；后续 `1.2.4` 对应 `MySUES124-arm64-v8a.apk`，`1.3.0` 对应 `MySUES130-arm64-v8a.apk`。文件名不包含 `v`、点号或额外的 `-release`。Flutter 原始输出仍是 `app-release.apk`；正式 workflow 在校验完它之后重命名为上述文件名，再上传 Actions artifact 和 GitHub Release。手工在本地构建时也要改名后交付，不能把未改名的文件当作正式命名。
+当前 `1.2.3` 对应 `MySUESv1.2.3-arm64-v8a-release.apk`；后续 `1.2.4` 对应 `MySUESv1.2.4-arm64-v8a-release.apk`，`1.3.0` 对应 `MySUESv1.3.0-arm64-v8a-release.apk`。保留 `v`、小数点与 `-release`，与之前的 Release 资产一致。Flutter 原始输出仍是 `app-release.apk`；正式 workflow 在校验完它之后重命名为上述文件名，再上传 Actions artifact 和 GitHub Release。手工在本地构建时也要改名后交付，不能把未改名的文件当作正式命名。
 
 ## 发布产物规则
 
@@ -78,7 +78,7 @@ flutter build appbundle --release --target-platform android-arm64
 flutter build apk --release --target-platform android-arm64
 ```
 
-上传 `build/app/outputs/flutter-apk/MySUES123-arm64-v8a.apk`。这是只包含 `arm64-v8a` 的单个 APK，`versionCode=8004`；体积约 24.35 MiB，相比多 ABI APK 约 65.2 MiB 明显减小。华为、应用宝和 GitHub Release 上传的是同一个文件（字节完全相同，只是命名一步完成）。
+上传 `build/app/outputs/flutter-apk/MySUESv1.2.3-arm64-v8a-release.apk`。这是只包含 `arm64-v8a` 的单个 APK，`versionCode=8004`；体积约 24.35 MiB，相比多 ABI APK 约 65.2 MiB 明显减小。华为、应用宝和 GitHub Release 上传的是同一个文件（字节完全相同，只是命名一步完成）。
 
 即使只编译一个 ABI，也不要加 `--split-per-abi`。Flutter 只在显式 split 模式下给 ABI 加版本码；单目标的普通 APK 保持基础 `versionCode=N`。
 
@@ -117,14 +117,14 @@ Flutter 对 `flutter build apk --release --split-per-abi` 自动应用：
 2. 以 `--target-platform android-arm64` 构建 arm64 APK 与 Google Play AAB；
 3. 用 Android SDK 的 `aapt2` 读取 APK 的 `versionName`、`versionCode`，必须分别为 `1.2.3`、`8004`，且 `native-code` 只能是 `arm64-v8a`；
 4. 下载固定版本、固定 SHA-256 的 bundletool，读取 AAB 清单，要求 `versionName`、`versionCode` 同样为 `1.2.3`、`8004`；并检查 AAB 的 `base/lib` 只包含 `arm64-v8a`；
-5. 将校验通过的 APK 重命名为 `MySUES{version_token}-arm64-v8a.apk`；
+5. 将校验通过的 APK 重命名为 `MySUESv{version_name}-arm64-v8a-release.apk`；
 6. 上传 `release-arm64-apk` artifact（压缩包中保留上述名称）与 `release-google-play-aab`，不发布 split APK。
 
 [.github/workflows/flutter_ci.yml](../.github/workflows/flutter_ci.yml) 继续负责测试、analyzer 错误检查和 arm64 debug 构建。
 
 ### GitHub Release 自动附件
 
-`.github/workflows/android.yml` 同时监听 `release: published`。当维护者在 GitHub 创建并发布（包括预发布）对应 tag 的 Release 时，会按该 tag 的代码执行同一套测试、构建、ABI/版本校验，然后用 `gh release upload --clobber` 把 `MySUES{去掉小数点的展示版本}-arm64-v8a.apk` 附到该 Release。工作流要求 tag 名为 `v` 加 `pubspec` 的展示版本（当前应为 `v1.2.3`）；不匹配会在构建前失败，避免把错误版本挂到 Release。
+`.github/workflows/android.yml` 同时监听 `release: published`。当维护者在 GitHub 创建并发布（包括预发布）对应 tag 的 Release 时，会按该 tag 的代码执行同一套测试、构建、ABI/版本校验，然后用 `gh release upload --clobber` 把 `MySUESv{展示版本}-arm64-v8a-release.apk` 附到该 Release。工作流要求 tag 名为 `v` 加 `pubspec` 的展示版本（当前应为 `v1.2.3`）；不匹配会在构建前失败，避免把错误版本挂到 Release。
 
 发布 Release 的 token 需要 `contents: write`，workflow 已显式声明该权限。这个自动附件只处理 APK；Google Play 的 AAB 仍从 `Flutter_Android` 手动运行的 `release-google-play-aab` artifact 获取，不作为 GitHub Release 附件。
 
@@ -141,7 +141,7 @@ Flutter 对 `flutter build apk --release --split-per-abi` 自动应用：
 
 1. 同时更新 [pubspec.yaml](../pubspec.yaml) 的展示版本与全局构建号，例如从 `1.2.3+8004` 改为 `1.2.4+8005`。
 2. 更新 [CHANGELOG.md](../CHANGELOG.md) 与 [中文变更记录](CHANGELOG.zh-Hans.md)。
-3. 构建 arm64 AAB、arm64 APK 和 iOS archive，确认三处实际版本字段都是新值。若使用 GitHub Release 自动上传，创建并发布 tag `v新展示版本` 即可；APK 附件名会自动变成类似 `MySUES124-arm64-v8a.apk`。
+3. 构建 arm64 AAB、arm64 APK 和 iOS archive，确认三处实际版本字段都是新值。若使用 GitHub Release 自动上传，创建并发布 tag `v新展示版本` 即可；APK 附件名会自动变成类似 `MySUESv1.2.4-arm64-v8a-release.apk`。
 4. 各商店全部通过后再逐渠道发布；若某个平台需重传，全部平台统一使用下一个构建号重做。
 
 ## 不采用的做法

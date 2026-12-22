@@ -61,7 +61,6 @@ jobs:
             exit 1
           fi
           echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
-          echo "version_token=${version_name//./}" >> "$GITHUB_OUTPUT"
           echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
           if [[ "${GITHUB_REF_TYPE:-}" == "tag" && "$GITHUB_REF_NAME" != "v$version_name" ]]; then
             echo "::error::Tag '$GITHUB_REF_NAME' does not match pubspec version 'v$version_name'."
@@ -150,11 +149,11 @@ jobs:
         id: named_apk
         shell: bash
         env:
-          VERSION_TOKEN: ${{ steps.version.outputs.version_token }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
         run: |
           set -euo pipefail
           source="build/app/outputs/flutter-apk/app-release.apk"
-          destination="build/app/outputs/flutter-apk/MySUES${VERSION_TOKEN}-arm64-v8a.apk"
+          destination="build/app/outputs/flutter-apk/MySUESv${VERSION_NAME}-arm64-v8a-release.apk"
           if [ ! -f "$source" ]; then
             echo "::error::Missing built APK: $source"
             exit 1

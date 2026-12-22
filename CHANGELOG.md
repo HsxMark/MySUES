@@ -6,7 +6,7 @@ MySUES follows [Semantic Versioning 2.0.0](http://semver.org/).
 
 `2026-12-23`
 
-- 🛠 Unify store versioning around one global build number: set `1.2.3+8004` and ship arm64-only Android artifacts so Huawei, other APK stores and Apple no longer receive different release build numbers. Release APKs use names such as `MySUES123-arm64-v8a.apk`, and publishing a GitHub Release attaches that APK automatically. @HsxMark
+- 🛠 Unify store versioning around one global build number: set `1.2.3+8004` and ship arm64-only Android artifacts so Huawei, other APK stores and Apple no longer receive different release build numbers. Release APKs use names such as `MySUESv1.2.3-arm64-v8a-release.apk`, and publishing a GitHub Release attaches that APK automatically. @HsxMark
 
 ## 1.2.2
 
