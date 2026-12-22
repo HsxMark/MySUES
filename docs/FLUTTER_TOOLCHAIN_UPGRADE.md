@@ -2,7 +2,7 @@
 
 调研日期：2026-12-23
 范围：Flutter、Android 构建工具链、iOS/Xcode、依赖与发布流程。
-状态：阶段 1 已实施，并完成本机 Android 构建、真实发布签名验证和 CI 配置增强；版本号随后统一为 `1.2.3+8004`，现行发布规则见 [VERSIONING.md](VERSIONING.md)。iOS/Xcode 27.1/iPhone Duo 与设备回归尚待在对应环境执行。
+状态：阶段 1 已实施，并完成本机 Android 构建、真实发布签名验证和 CI 配置增强；版本规则先以 `1.2.3+8004` 验证，下一发布版本已升为 `1.2.4+8005`，现行规则见 [VERSIONING.md](VERSIONING.md)。iOS/Xcode 27.1/iPhone Duo 与设备回归尚待在对应环境执行。
 
 ## 0. 实施结果（2026-12-23）
 
