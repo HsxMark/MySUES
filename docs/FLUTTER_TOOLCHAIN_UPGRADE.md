@@ -11,14 +11,14 @@
 - Gradle Wrapper 从 8.14 升级到 **9.5.0**，并固定官方分发包 SHA-256。
 - AGP 从 8.11.1 升级到 **9.3.1**；KGP 从 2.2.20 升级到 **2.4.20**。
 - CI 固定的 Flutter 从 3.47.2 统一到本机使用的 **3.50.4**。
-- 手动发布 workflow 增加 `flutter test`，随后按版本统一方案改为构建并校验通用 APK 与 Google Play AAB，两者必须为 `1.2.3 (8004)`；新增 `Flutter_CI` 在任意分支 push、面向 `main` 的 PR 或手动触发时执行依赖解析、测试、仅以 analyzer error 为失败条件的静态检查与 debug APK 构建（不依赖签名 secrets）。
+- 手动发布 workflow 增加 `flutter test`，随后按版本统一方案改为构建并校验 arm64-only APK 与 Google Play AAB，两者必须为 `1.2.3 (8004)`；新增 `Flutter_CI` 在任意分支 push、面向 `main` 的 PR 或手动触发时执行依赖解析、测试、仅以 analyzer error 为失败条件的静态检查与 debug APK 构建（不依赖签名 secrets）。
 - Kotlin 2.4.20 把旧 `android {}`/`kotlinOptions` 用法提升为脚本编译错误，因此应用脚本已改为显式配置公开的 `ApplicationExtension`，Kotlin 编译目标改为 `kotlin.compilerOptions.jvmTarget = JVM_17`。`newDsl`、`builtInKotlin` 仍为 false，Java/Kotlin 目标仍为 17。
 - 升级后的依赖解析暴露了 `home_widget 0.9.0` 的动态 coroutines 请求会选中 `1.12.0-rc01` 预发布版，因此根脚本显式固定稳定版 **coroutines 1.11.0**、**WorkManager 2.12.0**；Glance 1.1.1 的原有固定规则保留。重新解析后 Android release 依赖图无预发布版本。
 - `flutter pub get` 在 Flutter 3.50.4 下自动更新了锁文件中的 SDK 约束依赖、分析器排除项、生成的本地化 delegates 与平台插件注册文件；这些是工具生成的配套变更。
 
 已执行的验证：
 
-> 下表包含工具链升级当时针对 `1.2.2+4003` 的 split-per-ABI 验证记录。随后发布版本改为 `1.2.3+8004` 的“AAB + 通用 APK”方案，旧 split APK 不再是正式交付物；新方案及验证结果见 [VERSIONING.md](VERSIONING.md)。
+> 下表包含工具链升级当时针对 `1.2.2+4003` 的 split-per-ABI 验证记录。随后发布版本改为 `1.2.3+8004` 的“arm64-only AAB + APK”方案，旧 split APK 不再是正式交付物；新方案及验证结果见 [VERSIONING.md](VERSIONING.md)。
 
 | 验证 | 结果 |
 |---|---|
@@ -35,7 +35,7 @@
 
 验证中发现、尚未在本提交中解决的边界：
 
-- 本机原 `android/key.properties` 是不可提交的本机签名配置，原 `storeFile` 指向另一台机器的 `/Users/hsxmark/...`，会导致 `validateSigningRelease` 失败。已把该忽略文件的本机路径改为相对现有文件的 `storeFile=my-key-alias.jks`，其余密码/alias 字段未改。给定 keystore 的证书 SHA-256 为 `a95b41613e2e17cd412c688ad0b376bb39bf6fe8f450203c6a863741c87c72b8`；后续通用 APK 与 AAB 也由同一个密钥签名。
+- 本机原 `android/key.properties` 是不可提交的本机签名配置，原 `storeFile` 指向另一台机器的 `/Users/hsxmark/...`，会导致 `validateSigningRelease` 失败。已把该忽略文件的本机路径改为相对现有文件的 `storeFile=my-key-alias.jks`，其余密码/alias 字段未改。给定 keystore 的证书 SHA-256 为 `a95b41613e2e17cd412c688ad0b376bb39bf6fe8f450203c6a863741c87c72b8`；后续 arm64 APK 与 AAB 也由同一个密钥签名。
 - 历史 1.2.2 split 产物：armeabi-v7a APK 23,806,164 bytes / `7f3a354ac3f6f7191de63bbb3a342f4072028e6a4e7c1ec59c746f1e9238abca`；arm64-v8a APK 25,530,778 bytes / `60a95d3de644d291b213ed2bd0022675a1fbea6b87aba8e953de759a6a3d6428`；x86_64 APK 26,913,985 bytes / `e12ea7778868b48a8358c9fc509ef2cb7a165453708b6a131f8dbf46022d181d`。它们不作为 1.2.3 的发布包。
 - `flutter analyze` 不是绿色全清，见上表；本提交没有顺手进行 57 个文件的 Material/Cupertino 迁移。
 - 构建与测试仍打印 `liquid_glass_renderer 0.2.0-dev.4` 的 SkSL/Windows shader 警告；该预览依赖不是本次升级引入的版本，但属于应单独处理、真机验证的现存风险。

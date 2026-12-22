@@ -30,8 +30,8 @@ version: 1.2.3+8004
 
 | 渠道/产物 | 展示版本 | 构建号 / versionCode |
 |---|---|---:|
-| Google Play，上传 AAB（`build/app/outputs/bundle/release/app-release.aab`） | `1.2.3` | `8004` |
-| 华为 AppGallery、官网或其他 Android 商店，上传单个通用 APK（`app-release.apk`） | `1.2.3` | `8004` |
+| Google Play，上传 arm64 AAB（`build/app/outputs/bundle/release/app-release.aab`） | `1.2.3` | `8004` |
+| 华为 AppGallery、应用宝、官网或其他 Android 商店，上传单个 arm64 APK（`app-release.apk`） | `1.2.3` | `8004` |
 | Apple App Store / TestFlight，Runner | `1.2.3` | `8004` |
 | Apple 小组件扩展 `ScheduleWidget` | `1.2.3` | `8004` |
 | 应用内“关于”页 | `1.2.3 (8004)` | `8004` |
@@ -46,25 +46,31 @@ Apple 的两个 target 也从 Flutter 的 `Generated.xcconfig` 读取：
 - `CFBundleShortVersionString = $(FLUTTER_BUILD_NAME)` → `1.2.3`
 - `CFBundleVersion = $(FLUTTER_BUILD_NUMBER)` → `8004`
 
+### Android ABI 范围
+
+本项目 Android 正式发布只支持 **arm64-v8a**。这是有意的兼容性取舍：32 位 `armeabi-v7a` 和 `x86_64` 设备/模拟器不能安装正式 Android 包。若以后要恢复这些设备，需要重新评估包体积与多 APK 版本码，不能把当前 arm64 产物当成兼容多架构。
+
+只在命令行带 `--target-platform android-arm64` 不够：它限制 Flutter 引擎/Dart AOT，但 DataStore 等第三方库仍可能带其他 ABI 的小型 `.so`，使清单被误标成支持多种 ABI。因此 [app/build.gradle.kts](../android/app/build.gradle.kts) 的 `defaultConfig.ndk.abiFilters` 明确清空并只加入 `arm64-v8a`，把第三方原生库也过滤掉。正式构建同时传 `--target-platform android-arm64` 并依赖该 Gradle 过滤。
+
 ## 发布产物规则
 
 ### Google Play：AAB
 
 ```bash
-flutter build appbundle --release
+flutter build appbundle --release --target-platform android-arm64
 ```
 
-上传 `build/app/outputs/bundle/release/app-release.aab`。基础模块版本是 `1.2.3 (8004)`。Google Play 会从 App Bundle 生成并管理面向设备的 split；这些 Play 内部生成的分包编号不需要、也不应该拿来与 Apple 的构建号对齐。
+上传 `build/app/outputs/bundle/release/app-release.aab`。基础模块版本是 `1.2.3 (8004)`，只含 `arm64-v8a` 原生库。Google Play 会从 App Bundle 生成并管理面向设备的 split；这些 Play 内部生成的分包编号不需要、也不应该拿来与 Apple 的构建号对齐。
 
-### 华为 AppGallery / 官网 / 其他 Android 渠道：单个通用 APK
+### 华为 AppGallery / 应用宝 / 官网 / 其他 Android 渠道：单个 arm64 APK
 
 ```bash
-flutter build apk --release
+flutter build apk --release --target-platform android-arm64
 ```
 
-上传 `build/app/outputs/flutter-apk/app-release.apk`。这是包含 `armeabi-v7a`、`arm64-v8a`、`x86_64` 的单个通用 APK，`versionCode=8004`。
+上传 `build/app/outputs/flutter-apk/app-release.apk`。这是只包含 `arm64-v8a` 的单个 APK，`versionCode=8004`；体积约 24.35 MiB，相比多 ABI APK 约 65.2 MiB 明显减小。华为和应用宝上传的是同一个文件。
 
-如某个非 Play 渠道明确只需要 arm64，可单独构建一个目标 APK；仍不得使用 `--split-per-abi`，并必须保持 `versionCode=N`。
+即使只编译一个 ABI，也不要加 `--split-per-abi`。Flutter 只在显式 split 模式下给 ABI 加版本码；单目标的普通 APK 保持基础 `versionCode=N`。
 
 ### 不再把 split-per-ABI 产物作为正式发布包
 
@@ -75,7 +81,7 @@ Flutter 对 `flutter build apk --release --split-per-abi` 自动应用：
 | armeabi-v7a | `base + 1000` | 5003 | 不再产出/上传 |
 | arm64-v8a | `base + 2000` | 6003 | 不再产出/上传 |
 | x86_64 | `base + 4000` | 8003 | 不再产出/上传 |
-| 通用 APK / AAB 基础模块 | `base` | — | **8004** |
+| arm64 APK / AAB 基础模块 | `base` | — | **8004** |
 
 这是 Flutter 为 Google Play 多 APK 的“每个 APK 必须有不同 versionCode”规则所加的偏移。不要使用 `-P force-version-code-ignoring-abi=true` 后继续向 Play 上传这些 split APK；Flutter 官方文档明确建议只有非 Play 场景才考虑该绕过参数。
 
@@ -98,27 +104,27 @@ Flutter 对 `flutter build apk --release --split-per-abi` 自动应用：
 [.github/workflows/android.yml](../.github/workflows/android.yml) 在正式签名构建中：
 
 1. 从 `pubspec.yaml` 解析唯一的版本来源，要求格式为数字 `A.B.C` 加正整数 `N`，且 `N <= 2100000000`；
-2. 构建通用 APK 与 Google Play AAB；
-3. 用 Android SDK 的 `aapt2` 读取通用 APK 的 `versionName`、`versionCode`，必须分别为 `1.2.3`、`8004`；
-4. 下载固定版本、固定 SHA-256 的 bundletool，读取 AAB 清单，要求 `versionName`、`versionCode` 同样为 `1.2.3`、`8004`；
-5. 分别上传 `release-universal-apk` 与 `release-google-play-aab`，不发布 split APK。
+2. 以 `--target-platform android-arm64` 构建 arm64 APK 与 Google Play AAB；
+3. 用 Android SDK 的 `aapt2` 读取 APK 的 `versionName`、`versionCode`，必须分别为 `1.2.3`、`8004`，且 `native-code` 只能是 `arm64-v8a`；
+4. 下载固定版本、固定 SHA-256 的 bundletool，读取 AAB 清单，要求 `versionName`、`versionCode` 同样为 `1.2.3`、`8004`；并检查 AAB 的 `base/lib` 只包含 `arm64-v8a`；
+5. 分别上传 `release-arm64-apk` 与 `release-google-play-aab`，不发布 split APK。
 
-[.github/workflows/flutter_ci.yml](../.github/workflows/flutter_ci.yml) 继续负责测试、analyzer 错误检查和 debug 构建。
+[.github/workflows/flutter_ci.yml](../.github/workflows/flutter_ci.yml) 继续负责测试、analyzer 错误检查和 arm64 debug 构建。
 
 ## 本次实施验证（`1.2.3+8004`）
 
 - `flutter pub get` 成功；`flutter test`：108 个测试全部通过。
 - Android 生成配置：`flutter.versionName=1.2.3`、`flutter.versionCode=8004`。
-- 通用 APK：68,382,359 字节，SHA-256 `0eefdac862bbe4ca6afd22350eb47edaff212b6da7cef3fa3205194dae906d14`；`aapt2` 读取 `versionCode=8004`、`versionName=1.2.3`，包含 `arm64-v8a`、`armeabi-v7a`、`x86_64` 三个 ABI。
-- Google Play AAB：66,305,049 字节，SHA-256 `f6fd42b245fc28c2f0946cff8462f65bd763fa2f8358a4de372b15921e8caa69`；`bundletool 1.18.3 dump manifest` 读取 `versionCode=8004`、`versionName=1.2.3`。Flutter 的符号检查确认 AAB 含 `libapp.so.sym`、`libflutter.so.sym`。
-- 通用 APK 通过 `apksigner` v2 验签和 `zipalign`；`keytool -printcert -jarfile` 确认 AAB 签名证书。两者证书 SHA-256 均为 `a95b41613e2e17cd412c688ad0b376bb39bf6fe8f450203c6a863741c87c72b8`，与给定 keystore 一致。
+- arm64 APK：25,530,778 字节（约 24.35 MiB），SHA-256 `9ab4fe4465912134fe2454b0ba1683468423d398d75fc02f3277ef3baa93f554`；`aapt2` 读取 `versionCode=8004`、`versionName=1.2.3`，`native-code='arm64-v8a'`；APK 内 `lib/` 仅有 `arm64-v8a/libapp.so`、`libflutter.so`、`libdatastore_shared_counter.so`。
+- Google Play AAB：25,594,313 字节（约 24.4 MiB），SHA-256 `92b3fbca20e70e3dbcd2a701d567a637478d23f6dd227e5e2a5a874e9cb90823`；`bundletool 1.18.3 dump manifest` 读取 `versionCode=8004`、`versionName=1.2.3`；`base/lib/` 下只有 `arm64-v8a`。Flutter 的符号检查确认 AAB 含调试符号元数据。
+- arm64 APK 通过 `apksigner` v2 验签和 `zipalign`；AAB 通过 Flutter 符号检查和签名验证。两者证书 SHA-256 均为 `a95b41613e2e17cd412c688ad0b376bb39bf6fe8f450203c6a863741c87c72b8`，与给定 keystore 一致。
 - 本机是 Windows，不能生成/校验 iOS archive。仓库内 Runner 与 `ScheduleWidget` 的目标配置均使用 `FLUTTER_BUILD_NUMBER` 和 `FLUTTER_BUILD_NAME`；在 macOS 接线时必须先 `flutter clean && flutter pub get`（或正常 iOS 构建自动重建）让 `Generated.xcconfig` 重新生成，再检查 archive 中实际值是 `1.2.3 (8004)`。本机遗留的忽略文件 `ios/Flutter/Generated.xcconfig` 仍是旧环境生成的 1.2.2/4003，不进入 Git，也不是发布依据。
 
 ## 后续修改版本的操作
 
 1. 同时更新 [pubspec.yaml](../pubspec.yaml) 的展示版本与全局构建号，例如从 `1.2.3+8004` 改为 `1.2.4+8005`。
 2. 更新 [CHANGELOG.md](../CHANGELOG.md) 与 [中文变更记录](CHANGELOG.zh-Hans.md)。
-3. 构建 AAB、通用 APK 和 iOS archive，确认三处实际版本字段都是新值。
+3. 构建 arm64 AAB、arm64 APK 和 iOS archive，确认三处实际版本字段都是新值。
 4. 各商店全部通过后再逐渠道发布；若某个平台需重传，全部平台统一使用下一个构建号重做。
 
 ## 不采用的做法

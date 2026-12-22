@@ -36,6 +36,14 @@ extensions.configure<ApplicationExtension> {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // Android distribution targets arm64 devices only. This also filters
+        // third-party libraries such as DataStore that ship native code for
+        // multiple ABIs. Do not use --split-per-abi: it changes versionCode.
+        ndk {
+            abiFilters.clear()
+            abiFilters.add("arm64-v8a")
+        }
     }
 
     signingConfigs {

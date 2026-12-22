@@ -57,13 +57,13 @@ jobs:
           echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
           echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
 
-      - name: Build universal APK
-        run: flutter build apk --release --no-pub
+      - name: Build arm64 APK
+        run: flutter build apk --release --target-platform android-arm64 --no-pub
 
       - name: Build Google Play App Bundle
-        run: flutter build appbundle --release --no-pub
+        run: flutter build appbundle --release --target-platform android-arm64 --no-pub
 
-      - name: Verify universal APK version
+      - name: Verify arm64 APK version and ABI
         shell: bash
         env:
           EXPECTED_VERSION_NAME: ${{ steps.version.outputs.version_name }}
@@ -90,7 +90,13 @@ jobs:
             echo "::error::Universal APK is $actual_name ($actual_code), expected $EXPECTED_VERSION_NAME ($EXPECTED_VERSION_CODE)."
             exit 1
           fi
-          echo "universal APK: versionName=$actual_name versionCode=$actual_code"
+          echo "arm64 APK: versionName=$actual_name versionCode=$actual_code"
+          native_code=$(printf '%s\n' "$badging" | sed -nE 's/^native-code: (.*)$/\1/p')
+          if [ "$native_code" != "'arm64-v8a'" ]; then
+            echo "::error::APK targets '$native_code', expected only 'arm64-v8a'."
+            exit 1
+          fi
+          echo "native-code: $native_code"
 
       - name: Verify Google Play App Bundle version
         shell: bash
@@ -119,14 +125,20 @@ jobs:
             exit 1
           fi
           echo "Google Play AAB: versionName=$actual_name versionCode=$actual_code"
+          mapfile -t abis < <(jar tf "$bundle" | sed -n 's#^base/lib/\([^/]*\)/.*#\1#p' | sort -u)
+          if [ "${#abis[@]}" -ne 1 ] || [ "${abis[0]}" != "arm64-v8a" ]; then
+            echo "::error::App Bundle native libraries must target only arm64-v8a; found: ${abis[*]:-none}"
+            exit 1
+          fi
+          echo "Google Play AAB native ABI: ${abis[0]}"
 
       - name: Show resolved version
         run: cat android/local.properties
 
-      - name: Upload universal APK
+      - name: Upload arm64 APK
         uses: actions/upload-artifact@v4
         with:
-          name: release-universal-apk
+          name: release-arm64-apk
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload Google Play App Bundle
