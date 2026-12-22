@@ -2,9 +2,6 @@ name: Flutter_Android
 
 on:
   workflow_dispatch:
-  release:
-    types:
-      - published
 
 permissions:
   contents: write
@@ -178,9 +175,9 @@ jobs:
           path: build/app/outputs/bundle/release/app-release.aab
 
       - name: Upload APK to GitHub Release
-        if: github.event_name == 'release'
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ github.event.release.tag_name }}
+          TAG_NAME: ${{ github.ref_name }}
           APK_PATH: ${{ steps.named_apk.outputs.path }}
         run: gh release upload "$TAG_NAME" "$APK_PATH" --clobber

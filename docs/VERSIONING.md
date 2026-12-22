@@ -124,9 +124,15 @@ Flutter 对 `flutter build apk --release --split-per-abi` 自动应用：
 
 ### GitHub Release 自动附件
 
-`.github/workflows/android.yml` 同时监听 `release: published`。当维护者在 GitHub 创建并发布（包括预发布）对应 tag 的 Release 时，会按该 tag 的代码执行同一套测试、构建、ABI/版本校验，然后用 `gh release upload --clobber` 把 `MySUESv{展示版本}-arm64-v8a-release.apk` 附到该 Release。工作流要求 tag 名为 `v` 加 `pubspec` 的展示版本（当前应为 `v1.2.4`）；不匹配会在构建前失败，避免把错误版本挂到 Release。
+所有 workflow 都只在**手动触发**时运行，不会因为 `git commit`、push、PR 更新或发布 GitHub Release 而自动启动。
 
-发布 Release 的 token 需要 `contents: write`，workflow 已显式声明该权限。这个自动附件只处理 APK；Google Play 的 AAB 仍从 `Flutter_Android` 手动运行的 `release-google-play-aab` artifact 获取，不作为 GitHub Release 附件。
+### 手动运行与附加到 GitHub Release
+
+1. 在 GitHub Actions 中选择 `Flutter_Android` → **Run workflow**，并选择要构建的分支或 tag。选择 `v1.2.4` tag 时会自动检查 tag 与 `pubspec` 的 `1.2.4` 一致。
+2. 若该 tag 已存在对应的 GitHub Release，workflow 会执行 `gh release upload --clobber`，把 `MySUESv{展示版本}-arm64-v8a-release.apk` 附到该 Release。如果 Release 尚未创建，则先创建 Release，再手动运行 workflow；也可以先从 Actions artifact 下载同名 APK 后手工上传。
+3. 在普通分支手动运行不会上传到任何 GitHub Release，只生成 Actions artifacts。若要手动发布正式 APK 到 GitHub Release，请使用匹配 tag 的 ref。
+
+附着 Release 的 token 需要 `contents: write`，workflow 已显式声明该权限。这个步骤只处理 APK；Google Play 的 AAB 仍从 `Flutter_Android` 手动运行的 `release-google-play-aab` artifact 获取，不作为 GitHub Release 附件。
 
 ## 历史实施验证（`1.2.3+8004`）
 
@@ -143,7 +149,7 @@ Flutter 对 `flutter build apk --release --split-per-abi` 自动应用：
 
 1. 同时更新 [pubspec.yaml](../pubspec.yaml) 的展示版本与全局构建号，例如从 `1.2.4+8005` 改为 `1.2.5+8006`。
 2. 更新 [CHANGELOG.md](../CHANGELOG.md) 与 [中文变更记录](CHANGELOG.zh-Hans.md)。
-3. 构建 arm64 AAB、arm64 APK 和 iOS archive，确认三处实际版本字段都是新值。若使用 GitHub Release 自动上传，创建并发布 tag `v新展示版本` 即可；APK 附件名会自动变成类似 `MySUESv1.2.5-arm64-v8a-release.apk`。
+3. 构建 arm64 AAB、arm64 APK 和 iOS archive，确认三处实际版本字段都是新值。若需上传 GitHub Release：先创建 tag 和 Release，再手动运行 `Flutter_Android` 并选择该 tag；APK 附件名类似 `MySUESv1.2.5-arm64-v8a-release.apk`。
 4. 各商店全部通过后再逐渠道发布；若某个平台需重传，全部平台统一使用下一个构建号重做。
 
 ## 不采用的做法
