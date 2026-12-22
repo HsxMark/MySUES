@@ -6,7 +6,7 @@ MySUES 遵循[语义化版本 2.0.0](http://semver.org/)。
 
 `2026-12-23`
 
-- 🛠 统一各商店的版本策略：全局构建号设为 `1.2.3+8004`，Android 正式产物仅支持 arm64-v8a，使华为、其他 APK 商店和 Apple 不再收到不同的发布构建号。@HsxMark
+- 🛠 统一各商店的版本策略：全局构建号设为 `1.2.3+8004`，Android 正式产物仅支持 arm64-v8a，使华为、其他 APK 商店和 Apple 不再收到不同的发布构建号；发布 APK 使用 `MySUES123-arm64-v8a.apk` 这类文件名，发布 GitHub Release 时会自动附加该 APK。@HsxMark
 
 ## 1.2.2
 

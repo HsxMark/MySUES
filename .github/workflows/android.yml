@@ -2,6 +2,12 @@ name: Flutter_Android
 
 on:
   workflow_dispatch:
+  release:
+    types:
+      - published
+
+permissions:
+  contents: write
 
 jobs:
   build_android:
@@ -55,7 +61,12 @@ jobs:
             exit 1
           fi
           echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
+          echo "version_token=${version_name//./}" >> "$GITHUB_OUTPUT"
           echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" && "$GITHUB_REF_NAME" != "v$version_name" ]]; then
+            echo "::error::Tag '$GITHUB_REF_NAME' does not match pubspec version 'v$version_name'."
+            exit 1
+          fi
 
       - name: Build arm64 APK
         run: flutter build apk --release --target-platform android-arm64 --no-pub
@@ -135,14 +146,42 @@ jobs:
       - name: Show resolved version
         run: cat android/local.properties
 
+      - name: Name release APK
+        id: named_apk
+        shell: bash
+        env:
+          VERSION_TOKEN: ${{ steps.version.outputs.version_token }}
+        run: |
+          set -euo pipefail
+          source="build/app/outputs/flutter-apk/app-release.apk"
+          destination="build/app/outputs/flutter-apk/MySUES${VERSION_TOKEN}-arm64-v8a.apk"
+          if [ ! -f "$source" ]; then
+            echo "::error::Missing built APK: $source"
+            exit 1
+          fi
+          mv -f "$source" "$destination"
+          if [ -f "${source}.sha1" ]; then
+            mv -f "${source}.sha1" "${destination}.sha1"
+          fi
+          echo "path=$destination" >> "$GITHUB_OUTPUT"
+          echo "Prepared $destination"
+
       - name: Upload arm64 APK
         uses: actions/upload-artifact@v4
         with:
           name: release-arm64-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: ${{ steps.named_apk.outputs.path }}
 
       - name: Upload Google Play App Bundle
         uses: actions/upload-artifact@v4
         with:
           name: release-google-play-aab
           path: build/app/outputs/bundle/release/app-release.aab
+
+      - name: Upload APK to GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
+          APK_PATH: ${{ steps.named_apk.outputs.path }}
+        run: gh release upload "$TAG_NAME" "$APK_PATH" --clobber
