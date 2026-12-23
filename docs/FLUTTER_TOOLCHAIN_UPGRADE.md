@@ -4,6 +4,8 @@
 范围：Flutter、Android 构建工具链、iOS/Xcode、依赖与发布流程。
 状态：阶段 1 已实施，并完成本机 Android 构建、真实发布签名验证和 CI 配置增强；版本规则先以 `1.2.3+8004` 验证，下一发布版本已升为 `1.2.4+8005`，现行规则见 [VERSIONING.md](VERSIONING.md)。iOS/Xcode 27.1/iPhone Duo 与设备回归尚待在对应环境执行。
 
+> 2026-12-23 远端热修：`main` 合并后的首次手动 `Flutter_Android` 在 Linux/JDK 17 下进入 release lint 时失败（`url_launcher_android:lintVitalAnalyzeRelease` 调用 Java 21 才有的 `List.removeLast()`，`NoSuchMethodError`）。本机 JDK 21/25 构建正常；已将 workflow 的 Gradle 运行 JDK 固定为 **Zulu 21**，发布仍编译为 Java/Kotlin 17。下面是升级初期的调研记录，其中“CI 保留 JDK17”已被这次实测修正。
+
 ## 0. 实施结果（2026-12-23）
 
 已落地的最小兼容升级：
@@ -61,7 +63,7 @@
 | Gradle | **9.5.0** | Flutter 3.50 模板默认值、AGP 9.3 的最低要求、清除 Flutter 警告 |
 | Android Gradle Plugin | **9.3.1** | Flutter 3.50 模板默认值 |
 | Kotlin Gradle Plugin | **2.4.20** | Flutter 3.50 模板默认值；仅因暂时保留 `builtInKotlin=false` 而继续应用 |
-| Gradle 运行 JDK | 本地可用 **25.0.4.1 / 21**；CI 保留 JDK 17 基线并补一条 JDK 25 验证 | Gradle 9.5 运行支持 Java 17–26；AGP 最低 17 |
+| Gradle 运行 JDK | 本地 **25.0.4.1 / 21** 已验证；远端 workflow 使用 **Zulu 21** | Gradle 9.5 运行支持 Java 17–26；AGP 9.3.1 lint 在 JDK 17 实测失败，见上方热修说明 |
 | Java/Kotlin 编译目标 | **17，不变** | 项目现有配置；运行 Gradle 的 JDK 与字节码目标不是一回事 |
 | Xcode / iOS SDK | **27.1 或更高** | Apple 的 iPhone Duo 完整显示适配基线 |
 | iOS 部署目标 | **15.0，可暂不变** | 项目及当前 Flutter 模板均为 15.0 |
@@ -246,7 +248,7 @@ AGP 9 默认启用内置 Kotlin 和新 DSL，但 Flutter 3.50 **仍然**向新�
 - `scheme`/签名配置、`Podfile` 自定义部署目标修复；
 - 所有现有依赖锁版本，首次升级不做无关大版本跃迁。
 
-构建 JDK 的建议：CI 保留 JDK 17 验证官方最低基线，并新增 JDK 21（LTS 默认候选）与 JDK 25（本机报错场景）的兼容性任务；不需要把 Java/Kotlin 编译目标改成 25。`android/gradlew`、wrapper JAR 和 `local.properties` 是 Flutter 生成的忽略文件，不提交；生成后确认 wrapper 自身也来自目标 Gradle。
+构建 JDK 的结论：CI 使用 JDK 21（LTS）运行 Gradle，本地已用 JDK 21 与 25 验证；虽然 Gradle/AGP 声明最低 JDK 17，但 JDK 17 下 AGP 9.3.1 的 lint 在本项目依赖上抛出 `NoSuchMethodError`，不作为 CI 基线。不需要把 Java/Kotlin 编译目标改成 25。`android/gradlew`、wrapper JAR 和 `local.properties` 是 Flutter 生成的忽略文件，不提交；生成后确认 wrapper 自身也来自目标 Gradle。
 
 ### 阶段 2：Android 验证与 CI 门禁
 
@@ -284,7 +286,7 @@ AGP 9 默认启用内置 Kotlin 和新 DSL，但 Flutter 3.50 **仍然**向新�
 | A5 | 检查 APK 中 ABI、版本名、权限、最低/目标 SDK、是否误带 universal | 每个 split 只含预期 ABI；versionName 1.2.2；compile/target 不被无意改变；权限仅预期差异 |
 | A6 | release 依赖图 | `androidx.glance` 全部仍为 1.1.1；WorkManager、coroutines、AndroidX、Kotlin 标准库解析版本与基线相比有明确记录；没有意外 alpha/更高 compileSdk 要求 |
 | A7 | 真实签名发布流程（Android workflow secrets 或等价环境） | 手动 workflow 产出签名的三个 APK，可上传、覆盖升级；缓存命中/冷缓存都成功 |
-| A8 | JDK 矩阵：最低 JDK17 与目标 JDK25（JBR/Temurin）各构建一次 | 两者均通过；确认 `compileOptions`/`jvmTarget` 仍为17，不把运行 JDK 和字节码目标混淆 |
+| A8 | 发布 JDK 21 完整构建；本地 JDK 25 构建复核 | 两者均通过；JDK 17 在 AGP 9.3.1 lint 实测失败，不用于发布；`compileOptions`/`jvmTarget` 仍为17 |
 | A9 | Gradle 告警审阅（`--warning-mode=all` 或等价） | 无来自本项目的致命弃用；第三方 opt-out 造成已知 warning 有记录，不以静默忽略收场 |
 | A10 | 生成 wrapper 后核验 | 生成的文件被 gitignore；distribution 与预期一致；不提交 keystore/key.properties/local.properties |
 
