@@ -15,7 +15,7 @@ import 'schedule_view_container.dart';
 import 'login_webview_screen.dart';
 import 'course_catalog_screen.dart';
 import '../utils/sync_disclaimer.dart';
-import '../utils/building_time_override.dart';
+import '../utils/course_start_time.dart';
 import '../widgets/study_type_badge.dart';
 import 'package:mysues/l10n/localized_formatters.dart';
 import 'package:mysues/l10n/l10n.dart';
@@ -168,32 +168,7 @@ class DailyScheduleScreenState extends State<DailyScheduleScreen> {
     return (diff / 7).floor() + 1;
   }
 
-  String _getTimeRange(Course course) {
-    if (course.startTime != null &&
-        course.endTime != null &&
-        course.startTime!.isNotEmpty) {
-      return '${course.startTime} - ${course.endTime}';
-    }
-    if (_timeDetails.isEmpty) return '';
-    try {
-      final start = _timeDetails.firstWhere((t) => t.node == course.startNode);
-      final endNode = course.startNode + course.step - 1;
-      final end = _timeDetails.firstWhere((t) => t.node == endNode);
-
-      final startTime =
-          BuildingTimeOverride.getOverrideStartTime(
-            course.room,
-            course.startNode,
-          ) ??
-          start.startTime;
-      final endTime =
-          BuildingTimeOverride.getOverrideEndTime(course.room, endNode) ??
-          end.endTime;
-      return '$startTime - $endTime';
-    } catch (e) {
-      return '';
-    }
-  }
+  String _getTimeRange(Course course) => courseTimeRange(course, _timeDetails);
 
   int _parseTime(String time) {
     try {
@@ -207,42 +182,15 @@ class DailyScheduleScreenState extends State<DailyScheduleScreen> {
 
   /// 获取课程的开始时间（分钟数），用于排序
   int _courseStartMinutes(Course course) {
-    if (course.startTime != null && course.startTime!.isNotEmpty) {
-      final m = _parseTime(course.startTime!);
-      if (m > 0) return m;
-    }
-    final override = BuildingTimeOverride.getOverrideStartTime(
-      course.room,
-      course.startNode,
-    );
-    if (override != null) return _parseTime(override);
-    try {
-      final detail = _timeDetails.firstWhere((t) => t.node == course.startNode);
-      return _parseTime(detail.startTime);
-    } catch (_) {
-      return course.startNode * 60;
-    }
+    final start = resolveCourseStartTime(course, _timeDetails);
+    return start == null ? course.startNode * 60 : _parseTime(start);
   }
 
-  /// 获取课程的结束时间（分钟数）
   int _getCourseEndMinutes(Course course) {
-    if (course.endTime != null && course.endTime!.isNotEmpty) {
-      return _parseTime(course.endTime!);
-    }
-    final endNode = course.startNode + course.step - 1;
-    final overrideEnd = BuildingTimeOverride.getOverrideEndTime(
-      course.room,
-      endNode,
-    );
-    if (overrideEnd != null) {
-      return _parseTime(overrideEnd);
-    }
-    try {
-      final endDetail = _timeDetails.firstWhere((t) => t.node == endNode);
-      return _parseTime(endDetail.endTime);
-    } catch (_) {
-      return _courseStartMinutes(course) + course.step * 45;
-    }
+    final end = resolveCourseEndTime(course, _timeDetails);
+    return end == null
+        ? _courseStartMinutes(course) + course.step * 45
+        : _parseTime(end);
   }
 
   /// 获取当天需要显示的课程

@@ -1,10 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tz_data;
-import '../models/schedule_table.dart';
-import '../models/time_table.dart';
+import 'course_reminder_planner.dart';
 import '../services/schedule_service.dart';
 import '../services/exam_service.dart';
 import '../l10n/app_localizations.dart';
@@ -56,15 +58,15 @@ class NotificationService {
     await _plugin.initialize(settings);
   }
 
-  Future<bool> requestPermissions() async {
+  Future<bool> requestPermissions({bool requireExact = false}) async {
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
     if (android != null) {
       final granted = await android.requestNotificationsPermission();
-      await android.requestExactAlarmsPermission();
-      return granted ?? false;
+      final exact = await android.requestExactAlarmsPermission();
+      return granted == true && (!requireExact || exact == true);
     }
 
     final ios = _plugin
@@ -108,15 +110,38 @@ class NotificationService {
     return prefs.getBool(_examReminderKey) ?? false;
   }
 
-  Future<void> setCourseReminderEnabled(bool enabled) async {
+  static const _minutesKey = 'notification_course_reminder_minutes';
+  static const _courseHistoryKey = '_course_reminder_times';
+  static const defaultMinutes = 15;
+  static bool validMinutes(int value) => value >= 1 && value <= 120;
+
+  Future<int> getCourseReminderMinutes() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_courseReminderKey, enabled);
-    if (enabled) {
-      await scheduleCourseReminders();
-    } else {
-      await cancelCourseReminders();
-    }
+    final value = prefs.get(_minutesKey);
+    return value is int && validMinutes(value) ? value : defaultMinutes;
   }
+
+  Future<void> setCourseReminderMinutes(int value) {
+    if (!validMinutes(value)) throw RangeError.range(value, 1, 120);
+    return _enqueueCourseUpdate(() async {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setInt(_minutesKey, value)) {
+        await prefs.reload();
+        throw StateError('Cannot save reminder minutes');
+      }
+      if (await getCourseReminderEnabled()) await _refreshCourses();
+    });
+  }
+
+  Future<void> setCourseReminderEnabled(bool enabled) =>
+      _enqueueCourseUpdate(() async {
+        final prefs = await SharedPreferences.getInstance();
+        if (!await prefs.setBool(_courseReminderKey, enabled)) {
+          await prefs.reload();
+          throw StateError('Cannot save reminder preference');
+        }
+        await _refreshCourses();
+      });
 
   Future<void> setExamReminderEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
@@ -167,6 +192,10 @@ class NotificationService {
       if (await getCourseReminderEnabled()) {
         await scheduleCourseReminders();
       }
+    } catch (e) {
+      debugPrint('Course refresh failed: $e');
+    }
+    try {
       if (await getExamReminderEnabled()) {
         await scheduleExamReminders();
       }
@@ -177,120 +206,123 @@ class NotificationService {
 
   // --- Course Reminders ---
 
-  Future<void> scheduleCourseReminders() async {
-    await cancelCourseReminders();
+  // Keep the cancellation / replacement sequence atomic across UI and data changes.
+  Future<void> _courseQueue = Future.value();
+
+  Future<void> _enqueueCourseUpdate(Future<void> Function() update) {
+    final result = _courseQueue.then((_) => update());
+    _courseQueue = result.catchError((Object error) {
+      debugPrint('Course reminder update failed: $error');
+    });
+    return result;
+  }
+
+  Timer? _refreshTimer;
+  void onScheduleChanged() {
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(const Duration(milliseconds: 300), () {
+      unawaited(scheduleCourseReminders());
+    });
+  }
+
+  Future<void> scheduleCourseReminders() => _enqueueCourseUpdate(() async {
+    if (await getCourseReminderEnabled()) await _refreshCourses();
+  });
+
+  Future<void> cancelCourseReminders() {
+    _refreshTimer?.cancel();
+    return _enqueueCourseUpdate(() => _refreshCourses(cancelOnly: true));
+  }
+
+  Future<void> _refreshCourses({bool cancelOnly = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    final history = <String, List<int>>{};
+    // Retain elapsed triggers until class starts, even across another refresh.
+    // A trigger time is a scheduling record, not a delivery receipt.
+    for (final encoded
+        in prefs.getStringList(_courseHistoryKey) ?? <String>[]) {
+      try {
+        if (jsonDecode(encoded) case [String key, int trigger, int start]) {
+          if (trigger <= now.millisecondsSinceEpoch &&
+              now.millisecondsSinceEpoch < start) {
+            history[key] = [trigger, start];
+          }
+        }
+      } on FormatException {
+        // Discard a corrupt entry without blocking cancellation of other IDs.
+      }
+    }
     final l10n = await AppLocalizations.delegate.load(
       LocaleService().effectiveLocale,
     );
-
-    final tableId = await ScheduleDataService.getCurrentTableId();
-    if (tableId == 0) return;
-
-    final tables = await ScheduleDataService.loadScheduleTables();
-    ScheduleTable? table;
-    for (final t in tables) {
-      if (t.id == tableId) {
-        table = t;
-        break;
+    var plan = <CourseReminder>[];
+    if (!cancelOnly && await getCourseReminderEnabled()) {
+      final tableId = await ScheduleDataService.getCurrentTableId();
+      final tables = await ScheduleDataService.loadScheduleTables();
+      final table = tables.where((t) => t.id == tableId).firstOrNull;
+      if (table != null && tableId != 0) {
+        plan = planCourseReminders(
+          now: now,
+          table: table,
+          courses: await ScheduleDataService.loadCourses(tableId: tableId),
+          details: await ScheduleDataService.loadTimeDetails(
+            timeTableId: table.timeTableId,
+          ),
+          minutes: await getCourseReminderMinutes(),
+          alreadyDue: history.keys.toSet(),
+        );
       }
     }
-    if (table == null) return;
 
-    final courses = await ScheduleDataService.loadCourses(tableId: tableId);
-    if (courses.isEmpty) return;
-
-    final timeDetails = await ScheduleDataService.loadTimeDetails(
-      timeTableId: table.timeTableId,
-    );
-    if (timeDetails.isEmpty) return;
-
-    final now = DateTime.now();
-    final startDate = table.startDateObj;
-    final currentWeek = ((now.difference(startDate).inDays) / 7).floor() + 1;
-
-    int notificationId = _courseIdBase;
-    final scheduledIds = <String>[];
-
-    // Schedule for current week and next week
-    for (int weekOffset = 0; weekOffset <= 1; weekOffset++) {
-      final week = currentWeek + weekOffset;
-      if (week < 1 || week > table.maxWeek) continue;
-
-      for (final course in courses) {
-        if (!course.inWeek(week)) continue;
-        if (notificationId > _courseIdMax) break;
-
-        // Find time detail for this course's start node
-        TimeDetail? timeDetail;
-        for (final td in timeDetails) {
-          if (td.node == course.startNode) {
-            timeDetail = td;
-            break;
-          }
-        }
-        if (timeDetail == null) continue;
-
-        // Calculate the actual date of this class
-        final weekStartDate = startDate.add(Duration(days: (week - 1) * 7));
-        final courseDate = weekStartDate.add(Duration(days: course.day - 1));
-
-        // Parse start time
-        final timeParts = timeDetail.startTime.split(':');
-        if (timeParts.length != 2) continue;
-        final hour = int.tryParse(timeParts[0]);
-        final minute = int.tryParse(timeParts[1]);
-        if (hour == null || minute == null) continue;
-
-        final courseDateTime = DateTime(
-          courseDate.year,
-          courseDate.month,
-          courseDate.day,
-          hour,
-          minute,
-        );
-
-        // Notification time: 15 minutes before
-        final notificationTime = courseDateTime.subtract(
-          const Duration(minutes: 15),
-        );
-
-        // Skip if already past
-        if (notificationTime.isBefore(now)) continue;
-
-        final currentId = notificationId++;
-        final roomInfo = course.room.isNotEmpty
-            ? '\n${l10n.classroomLabel}: ${course.room}'
-            : '';
+    for (final value
+        in prefs.getStringList(_scheduledCourseIdsKey) ?? <String>[]) {
+      final id = int.tryParse(value);
+      if (id != null && id >= _courseIdBase && id <= _courseIdMax) {
+        await _plugin.cancel(id);
+      }
+    }
+    final ids = <String>[];
+    Object? firstFailure;
+    try {
+      for (final item in plan) {
+        final id = _courseIdBase + ids.length;
+        if (id > _courseIdMax) break;
+        if (!item.trigger.isAfter(DateTime.now())) continue;
+        final room = item.course.room;
+        final roomInfo = room.isEmpty ? '' : '\n${l10n.classroomLabel}: $room';
         try {
           await _scheduleNotification(
-            id: currentId,
+            id: id,
             channelId: 'course_reminders',
             channelName: l10n.courseReminder,
             channelDescription: l10n.courseReminderDescription,
             title: l10n.courseReminder,
-            body: l10n.courseStartsSoon(course.courseName, roomInfo),
-            scheduledTime: notificationTime,
+            body: l10n.courseStartsSoon(
+              item.course.courseName,
+              item.clock,
+              roomInfo,
+            ),
+            scheduledTime: item.trigger,
           );
-          scheduledIds.add(currentId.toString());
-        } catch (e) {
-          debugPrint('Failed to schedule course notification: $e');
+        } catch (error) {
+          firstFailure ??= error;
+          continue;
         }
+        ids.add(id.toString());
+        history[item.key] = [
+          item.trigger.millisecondsSinceEpoch,
+          item.start.millisecondsSinceEpoch,
+        ];
       }
+      if (firstFailure != null) throw firstFailure;
+    } finally {
+      await prefs.setStringList(_scheduledCourseIdsKey, ids);
+      await prefs.setStringList(_courseHistoryKey, [
+        for (final entry in history.entries)
+          jsonEncode([entry.key, ...entry.value]),
+      ]);
     }
-
-    // Save scheduled IDs for efficient cancellation
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_scheduledCourseIdsKey, scheduledIds);
-  }
-
-  Future<void> cancelCourseReminders() async {
-    final prefs = await SharedPreferences.getInstance();
-    final ids = prefs.getStringList(_scheduledCourseIdsKey) ?? [];
-    for (final idStr in ids) {
-      final id = int.tryParse(idStr);
-      if (id != null) await _plugin.cancel(id);
-    }
-    await prefs.setStringList(_scheduledCourseIdsKey, []);
   }
 
   // --- Exam Reminders ---

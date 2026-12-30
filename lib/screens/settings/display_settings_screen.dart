@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:mysues/services/image_picker_service.dart';
 import 'package:mysues/services/theme_service.dart';
 import 'package:mysues/widgets/material_you.dart';
 import 'package:mysues/l10n/l10n.dart';
@@ -238,12 +238,10 @@ class _DisplaySettingsScreenState extends State<DisplaySettingsScreen> {
 
   Future<void> _pickBackgroundImage() async {
     try {
-      final result = await FilePicker.platform.pickFiles(type: FileType.image);
-      final pickedPath = result?.files.single.path;
-      if (pickedPath == null) return;
-
-      await ThemeService().updateBackgroundImage(pickedPath);
-      if (mounted) setState(() {});
+      final savedFile = await ImagePickerService.instance.pickImage(
+        ImagePickTarget.background,
+      );
+      if (mounted && savedFile != null) setState(() {});
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
