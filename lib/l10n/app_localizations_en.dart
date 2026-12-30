@@ -170,7 +170,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get courseReminder => 'Class Reminder';
 
   @override
-  String get courseReminderDescription => 'Reminder 15 minutes before class';
+  String get courseReminderDescription => 'Reminders before class';
 
   @override
   String get classroomLabel => 'Room';
@@ -182,8 +182,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get locationLabel => 'Location';
 
   @override
-  String courseStartsSoon(String course, String room) {
-    return '$course starts in 15 minutes$room';
+  String courseStartsSoon(String course, String time, String room) {
+    return '$course starts at $time$room';
   }
 
   @override
@@ -1037,12 +1037,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get makeUpExam => 'Make-up Exam';
 
   @override
-  String get remindMe15MinutesBeforeClass =>
-      'Remind me 15 minutes before class';
+  String get courseLeadTime => 'Reminder lead time';
+
+  @override
+  String courseLeadMinutes(int minutes) {
+    return '$minutes min before class';
+  }
+
+  @override
+  String get customCourseLead => 'Custom time';
+
+  @override
+  String get courseLeadRange => 'Enter a whole number from 1 to 120 (minutes)';
+
+  @override
+  String get courseUpdateError =>
+      'Could not update class reminders. Check permissions and try again.';
 
   @override
   String get notificationPermissionIsRequiredForClassReminders =>
-      'Notification permission is required for class reminders';
+      'Allow notifications and exact alarms for class reminders';
 
   @override
   String get notificationPermissionIsRequiredForExamReminders =>

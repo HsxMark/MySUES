@@ -76,16 +76,17 @@
   "saturdayShort": "六",
   "sundayShort": "日",
   "courseReminder": "课程提醒",
-  "courseReminderDescription": "上课前 15 分钟提醒",
+  "courseReminderDescription": "课程开始前提醒",
   "classroomLabel": "教室",
   "timeLabel": "时间",
   "locationLabel": "地点",
-  "courseStartsSoon": "{course} 将在 15 分钟后开始{room}",
+  "courseStartsSoon": "{course} 将于 {time} 开始{room}",
   "@courseStartsSoon": {
     "placeholders": {
       "course": {
         "type": "String"
       },
+      "time": {"type": "String"},
       "room": {
         "type": "String"
       }
@@ -404,8 +405,13 @@
   "midterm": "期中",
   "finalExam": "期末",
   "makeUpExam": "补考",
-  "remindMe15MinutesBeforeClass": "上课前15分钟提醒",
-  "notificationPermissionIsRequiredForClassReminders": "需要通知权限才能设置课程提醒",
+  "courseLeadTime": "提前提醒时间",
+  "courseLeadMinutes": "提前 {minutes} 分钟",
+  "customCourseLead": "自定义时间",
+  "courseLeadRange": "请输入 1～120 的整数（分钟）",
+  "courseUpdateError": "课程提醒更新失败，请检查通知权限后重试",
+  "@courseLeadMinutes": {"placeholders": {"minutes": {"type": "int"}}},
+  "notificationPermissionIsRequiredForClassReminders": "请允许通知和精确闹钟权限以开启课程提醒",
   "notificationPermissionIsRequiredForExamReminders": "需要通知权限才能设置考试提醒",
   "classRemindersEnabled": "已开启课程提醒",
   "classRemindersDisabled": "已关闭课程提醒",

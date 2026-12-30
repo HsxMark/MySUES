@@ -6,7 +6,7 @@ import '../models/course.dart';
 import '../models/schedule_table.dart';
 import '../models/time_table.dart';
 import '../services/schedule_service.dart';
-import '../utils/building_time_override.dart';
+import '../utils/course_start_time.dart';
 import '../utils/screen_breakpoints.dart';
 import 'schedule_screen.dart';
 import 'daily_schedule_screen.dart';
@@ -544,42 +544,15 @@ class ScheduleViewContainerState extends State<ScheduleViewContainer> {
   }
 
   int _resolveCourseStartMinutes(Course course, List<TimeDetail> timeDetails) {
-    if (course.startTime != null && course.startTime!.isNotEmpty) {
-      final parsed = _parseTime(course.startTime!);
-      if (parsed > 0) return parsed;
-    }
-    final override = BuildingTimeOverride.getOverrideStartTime(
-      course.room,
-      course.startNode,
-    );
-    if (override != null) return _parseTime(override);
-    try {
-      final detail = timeDetails.firstWhere((d) => d.node == course.startNode);
-      return _parseTime(detail.startTime);
-    } catch (_) {
-      return 8 * 60;
-    }
+    final start = resolveCourseStartTime(course, timeDetails);
+    return start == null ? 8 * 60 : _parseTime(start);
   }
 
   int _resolveCourseEndMinutes(Course course, List<TimeDetail> timeDetails) {
-    if (course.endTime != null && course.endTime!.isNotEmpty) {
-      final parsed = _parseTime(course.endTime!);
-      if (parsed > 0) return parsed;
-    }
-
-    final endNode = course.startNode + course.step - 1;
-    final override = BuildingTimeOverride.getOverrideEndTime(
-      course.room,
-      endNode,
-    );
-    if (override != null) return _parseTime(override);
-
-    try {
-      final detail = timeDetails.firstWhere((d) => d.node == endNode);
-      return _parseTime(detail.endTime);
-    } catch (_) {
-      return _resolveCourseStartMinutes(course, timeDetails) + course.step * 45;
-    }
+    final end = resolveCourseEndTime(course, timeDetails);
+    return end == null
+        ? _resolveCourseStartMinutes(course, timeDetails) + course.step * 45
+        : _parseTime(end);
   }
 
   int _parseTime(String value) {

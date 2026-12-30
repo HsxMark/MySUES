@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import 'locale_service.dart';
 
 class ScheduleDataService {
+  static void Function()? onScheduleChanged;
   static const String _tablesKey = 'schedule_tables';
   static const String _coursesKey = 'schedule_courses'; // 新的课程存储Key
   static const String _courseCatalogsKey = 'semester_course_catalogs';
@@ -34,6 +35,7 @@ class ScheduleDataService {
     final prefs = await SharedPreferences.getInstance();
     final jsonString = jsonEncode(tables.map((e) => e.toJson()).toList());
     await prefs.setString(_tablesKey, jsonString);
+    onScheduleChanged?.call();
     WidgetService.updateWidget();
   }
 
@@ -136,6 +138,7 @@ class ScheduleDataService {
   static Future<void> setCurrentTableId(int id) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_currentTableIdKey, id);
+    onScheduleChanged?.call();
     WidgetService.updateWidget();
   }
 
@@ -158,6 +161,7 @@ class ScheduleDataService {
     final prefs = await SharedPreferences.getInstance();
     final jsonString = jsonEncode(courses.map((e) => e.toJson()).toList());
     await prefs.setString(_coursesKey, jsonString);
+    onScheduleChanged?.call();
     WidgetService.updateWidget();
   }
 
@@ -268,6 +272,7 @@ class ScheduleDataService {
     
     final jsonString = jsonEncode(details.map((e) => e.toJson()).toList());
     await prefs.setString(_timeDetailsKey, jsonString);
+    onScheduleChanged?.call();
   }
   
   static Future<void> addTimeDetail(TimeDetail detail) async {

@@ -392,7 +392,7 @@ abstract class AppLocalizations {
   /// No description provided for @courseReminderDescription.
   ///
   /// In zh, this message translates to:
-  /// **'上课前 15 分钟提醒'**
+  /// **'课程开始前提醒'**
   String get courseReminderDescription;
 
   /// No description provided for @classroomLabel.
@@ -416,8 +416,8 @@ abstract class AppLocalizations {
   /// No description provided for @courseStartsSoon.
   ///
   /// In zh, this message translates to:
-  /// **'{course} 将在 15 分钟后开始{room}'**
-  String courseStartsSoon(String course, String room);
+  /// **'{course} 将于 {time} 开始{room}'**
+  String courseStartsSoon(String course, String time, String room);
 
   /// No description provided for @examReminder.
   ///
@@ -2014,16 +2014,40 @@ abstract class AppLocalizations {
   /// **'补考'**
   String get makeUpExam;
 
-  /// No description provided for @remindMe15MinutesBeforeClass.
+  /// No description provided for @courseLeadTime.
   ///
   /// In zh, this message translates to:
-  /// **'上课前15分钟提醒'**
-  String get remindMe15MinutesBeforeClass;
+  /// **'提前提醒时间'**
+  String get courseLeadTime;
+
+  /// No description provided for @courseLeadMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'提前 {minutes} 分钟'**
+  String courseLeadMinutes(int minutes);
+
+  /// No description provided for @customCourseLead.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义时间'**
+  String get customCourseLead;
+
+  /// No description provided for @courseLeadRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入 1～120 的整数（分钟）'**
+  String get courseLeadRange;
+
+  /// No description provided for @courseUpdateError.
+  ///
+  /// In zh, this message translates to:
+  /// **'课程提醒更新失败，请检查通知权限后重试'**
+  String get courseUpdateError;
 
   /// No description provided for @notificationPermissionIsRequiredForClassReminders.
   ///
   /// In zh, this message translates to:
-  /// **'需要通知权限才能设置课程提醒'**
+  /// **'请允许通知和精确闹钟权限以开启课程提醒'**
   String get notificationPermissionIsRequiredForClassReminders;
 
   /// No description provided for @notificationPermissionIsRequiredForExamReminders.

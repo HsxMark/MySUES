@@ -15,7 +15,7 @@ import 'schedule_view_container.dart';
 import 'login_webview_screen.dart'; // Import
 import 'course_catalog_screen.dart';
 import '../utils/sync_disclaimer.dart';
-import '../utils/building_time_override.dart';
+import '../utils/course_start_time.dart';
 import '../utils/screen_breakpoints.dart';
 import '../widgets/study_type_badge.dart';
 import 'package:mysues/l10n/localized_formatters.dart';
@@ -149,33 +149,7 @@ class ScheduleScreenState extends State<ScheduleScreen> {
 
   // _injectDemoCourses removed here
 
-  String _getTimeRange(Course course) {
-    if (course.startTime != null &&
-        course.endTime != null &&
-        course.startTime!.isNotEmpty) {
-      return '${course.startTime} - ${course.endTime}';
-    }
-    if (_timeDetails.isEmpty) return '';
-    try {
-      final start = _timeDetails.firstWhere((t) => t.node == course.startNode);
-      final endNode = course.startNode + course.step - 1;
-      final end = _timeDetails.firstWhere((t) => t.node == endNode);
-
-      // 特殊教学楼覆盖：根据教室判断是否使用特殊时间
-      final startTime =
-          BuildingTimeOverride.getOverrideStartTime(
-            course.room,
-            course.startNode,
-          ) ??
-          start.startTime;
-      final endTime =
-          BuildingTimeOverride.getOverrideEndTime(course.room, endNode) ??
-          end.endTime;
-      return '$startTime - $endTime';
-    } catch (e) {
-      return '';
-    }
-  }
+  String _getTimeRange(Course course) => courseTimeRange(course, _timeDetails);
 
   int _parseTime(String time) {
     try {
@@ -235,72 +209,19 @@ class ScheduleScreenState extends State<ScheduleScreen> {
       return (course.startNode - 1) * _cellHeight;
     }
 
-    // 优先使用课程自带的开始时间
-    if (course.startTime != null && course.startTime!.isNotEmpty) {
-      final m = _parseTime(course.startTime!);
-      if (m > 0) return _timeMinutesToPosition(m);
-    }
-
-    // 否则从时间表查找对应节次的标准开始时间（结果等同于旧逻辑的格子顶部）
-    try {
-      final detail = _timeDetails.firstWhere((t) => t.node == course.startNode);
-      // 特殊教学楼覆盖
-      final startTime =
-          BuildingTimeOverride.getOverrideStartTime(
-            course.room,
-            course.startNode,
-          ) ??
-          detail.startTime;
-      return _timeMinutesToPosition(_parseTime(startTime));
-    } catch (_) {
-      return (course.startNode - 1) * _cellHeight;
-    }
+    final start = resolveCourseStartTime(course, _timeDetails);
+    return start == null
+        ? (course.startNode - 1) * _cellHeight
+        : _timeMinutesToPosition(_parseTime(start));
   }
 
   double _calculateHeight(Course course) {
-    if (_timeDetails.isEmpty) {
-      return course.step * _cellHeight;
-    }
-
-    int? startMinutes;
-    int? endMinutes;
-
-    // 优先使用课程自带的起止时间
-    if (course.startTime != null &&
-        course.startTime!.isNotEmpty &&
-        course.endTime != null &&
-        course.endTime!.isNotEmpty) {
-      startMinutes = _parseTime(course.startTime!);
-      endMinutes = _parseTime(course.endTime!);
-    }
-
-    // 若没有自定义时间，从时间表查找对应节次的标准起止时间
-    if (startMinutes == null ||
-        endMinutes == null ||
-        startMinutes == 0 ||
-        endMinutes == 0) {
-      try {
-        final startDetail = _timeDetails.firstWhere(
-          (t) => t.node == course.startNode,
-        );
-        final endNode = course.startNode + course.step - 1;
-        final endDetail = _timeDetails.firstWhere((t) => t.node == endNode);
-        // 特殊教学楼覆盖
-        final overrideStart = BuildingTimeOverride.getOverrideStartTime(
-          course.room,
-          course.startNode,
-        );
-        final overrideEnd = BuildingTimeOverride.getOverrideEndTime(
-          course.room,
-          endNode,
-        );
-        startMinutes = _parseTime(overrideStart ?? startDetail.startTime);
-        endMinutes = _parseTime(overrideEnd ?? endDetail.endTime);
-      } catch (_) {
-        return course.step * _cellHeight;
-      }
-    }
-
+    if (_timeDetails.isEmpty) return course.step * _cellHeight;
+    final start = resolveCourseStartTime(course, _timeDetails);
+    final end = resolveCourseEndTime(course, _timeDetails);
+    if (start == null || end == null) return course.step * _cellHeight;
+    final startMinutes = _parseTime(start);
+    final endMinutes = _parseTime(end);
     final h =
         _timeMinutesToPosition(endMinutes) -
         _timeMinutesToPosition(startMinutes);
@@ -1761,27 +1682,7 @@ class ScheduleScreenState extends State<ScheduleScreen> {
     final top = _calculateTop(course);
     final height = _calculateHeight(course);
 
-    // Get start time string — 优先使用课程自带的 startTime
-    String? startTimeStr;
-    if (course.startTime != null && course.startTime!.isNotEmpty) {
-      startTimeStr = course.startTime;
-    } else {
-      // 优先使用教学楼覆盖时间
-      final override = BuildingTimeOverride.getOverrideStartTime(
-        course.room,
-        course.startNode,
-      );
-      if (override != null) {
-        startTimeStr = override;
-      } else if (_timeDetails.isNotEmpty) {
-        try {
-          final detail = _timeDetails.firstWhere(
-            (d) => d.node == course.startNode,
-          );
-          startTimeStr = detail.startTime;
-        } catch (_) {}
-      }
-    }
+    final startTimeStr = resolveCourseStartTime(course, _timeDetails);
 
     // Adjust styles for non-current week
     final bgColor = isNonCurrentWeek

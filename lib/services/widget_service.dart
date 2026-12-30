@@ -5,7 +5,7 @@ import 'package:mysues/models/course.dart';
 import 'package:mysues/services/schedule_service.dart';
 import 'package:mysues/models/schedule_table.dart';
 import 'package:mysues/models/time_table.dart';
-import 'package:mysues/utils/building_time_override.dart';
+import 'package:mysues/utils/course_start_time.dart';
 import 'package:mysues/l10n/app_localizations.dart';
 import 'package:mysues/services/locale_service.dart';
 
@@ -134,8 +134,8 @@ class WidgetService {
     Course course,
     List<TimeDetail> timeDetails,
   ) {
-    final startTime = _resolveStartTime(course, timeDetails);
-    final endTime = _resolveEndTime(course, timeDetails);
+    final startTime = resolveCourseStartTime(course, timeDetails) ?? '';
+    final endTime = resolveCourseEndTime(course, timeDetails) ?? '';
 
     return {
       'name': course.courseName,
@@ -144,40 +144,6 @@ class WidgetService {
       'loc': '${course.room} ${course.teacher}'.trim(),
       'color': course.color,
     };
-  }
-
-  static String _resolveStartTime(Course course, List<TimeDetail> timeDetails) {
-    var startTime = course.startTime ?? '';
-    if (startTime.isNotEmpty) return startTime;
-
-    startTime =
-        BuildingTimeOverride.getOverrideStartTime(
-          course.room,
-          course.startNode,
-        ) ??
-        '';
-    if (startTime.isNotEmpty) return startTime;
-
-    return _findTimeDetail(timeDetails, course.startNode)?.startTime ?? '';
-  }
-
-  static String _resolveEndTime(Course course, List<TimeDetail> timeDetails) {
-    var endTime = course.endTime ?? '';
-    if (endTime.isNotEmpty) return endTime;
-
-    final endNode = course.startNode + course.step - 1;
-    endTime =
-        BuildingTimeOverride.getOverrideEndTime(course.room, endNode) ?? '';
-    if (endTime.isNotEmpty) return endTime;
-
-    return _findTimeDetail(timeDetails, endNode)?.endTime ?? '';
-  }
-
-  static TimeDetail? _findTimeDetail(List<TimeDetail> timeDetails, int node) {
-    for (final detail in timeDetails) {
-      if (detail.node == node) return detail;
-    }
-    return null;
   }
 
   static List<Map<String, dynamic>> _filterUpcomingCourses(

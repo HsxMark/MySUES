@@ -164,7 +164,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get courseReminder => '课程提醒';
 
   @override
-  String get courseReminderDescription => '上课前 15 分钟提醒';
+  String get courseReminderDescription => '课程开始前提醒';
 
   @override
   String get classroomLabel => '教室';
@@ -176,8 +176,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get locationLabel => '地点';
 
   @override
-  String courseStartsSoon(String course, String room) {
-    return '$course 将在 15 分钟后开始$room';
+  String courseStartsSoon(String course, String time, String room) {
+    return '$course 将于 $time 开始$room';
   }
 
   @override
@@ -1005,11 +1005,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get makeUpExam => '补考';
 
   @override
-  String get remindMe15MinutesBeforeClass => '上课前15分钟提醒';
+  String get courseLeadTime => '提前提醒时间';
+
+  @override
+  String courseLeadMinutes(int minutes) {
+    return '提前 $minutes 分钟';
+  }
+
+  @override
+  String get customCourseLead => '自定义时间';
+
+  @override
+  String get courseLeadRange => '请输入 1～120 的整数（分钟）';
+
+  @override
+  String get courseUpdateError => '课程提醒更新失败，请检查通知权限后重试';
 
   @override
   String get notificationPermissionIsRequiredForClassReminders =>
-      '需要通知权限才能设置课程提醒';
+      '请允许通知和精确闹钟权限以开启课程提醒';
 
   @override
   String get notificationPermissionIsRequiredForExamReminders =>
