@@ -70,9 +70,6 @@ jobs:
       - name: Build arm64 APK
         run: flutter build apk --release --target-platform android-arm64 --no-pub
 
-      - name: Build Google Play App Bundle
-        run: flutter build appbundle --release --target-platform android-arm64 --no-pub
-
       - name: Verify arm64 APK version and ABI
         shell: bash
         env:
@@ -108,40 +105,6 @@ jobs:
           fi
           echo "native-code: $native_code"
 
-      - name: Verify Google Play App Bundle version
-        shell: bash
-        env:
-          EXPECTED_VERSION_NAME: ${{ steps.version.outputs.version_name }}
-          EXPECTED_VERSION_CODE: ${{ steps.version.outputs.build_number }}
-        run: |
-          set -euo pipefail
-          bundle="build/app/outputs/bundle/release/app-release.aab"
-          if [ ! -f "$bundle" ]; then
-            echo "::error::Missing Google Play App Bundle: $bundle"
-            exit 1
-          fi
-
-          bundletool="$RUNNER_TEMP/bundletool-all-1.18.3.jar"
-          curl --fail --location --silent --show-error --retry 3 \
-            "https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar" \
-            --output "$bundletool"
-          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $bundletool" | sha256sum -c -
-
-          manifest=$(java -jar "$bundletool" dump manifest --bundle "$bundle")
-          actual_code=$(printf '%s\n' "$manifest" | sed -nE 's/.*android:versionCode="([0-9]+)".*/\1/p' | head -n 1)
-          actual_name=$(printf '%s\n' "$manifest" | sed -nE 's/.*android:versionName="([^"]+)".*/\1/p' | head -n 1)
-          if [ "$actual_code" != "$EXPECTED_VERSION_CODE" ] || [ "$actual_name" != "$EXPECTED_VERSION_NAME" ]; then
-            echo "::error::Google Play App Bundle is $actual_name ($actual_code), expected $EXPECTED_VERSION_NAME ($EXPECTED_VERSION_CODE)."
-            exit 1
-          fi
-          echo "Google Play AAB: versionName=$actual_name versionCode=$actual_code"
-          mapfile -t abis < <(jar tf "$bundle" | sed -n 's#^base/lib/\([^/]*\)/.*#\1#p' | sort -u)
-          if [ "${#abis[@]}" -ne 1 ] || [ "${abis[0]}" != "arm64-v8a" ]; then
-            echo "::error::App Bundle native libraries must target only arm64-v8a; found: ${abis[*]:-none}"
-            exit 1
-          fi
-          echo "Google Play AAB native ABI: ${abis[0]}"
-
       - name: Show resolved version
         run: cat android/local.properties
 
@@ -170,12 +133,6 @@ jobs:
         with:
           name: release-arm64-apk
           path: ${{ steps.named_apk.outputs.path }}
-
-      - name: Upload Google Play App Bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-google-play-aab
-          path: build/app/outputs/bundle/release/app-release.aab
 
       - name: Upload APK to GitHub Release
         if: github.ref_type == 'tag'
