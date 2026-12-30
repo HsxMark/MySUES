@@ -9,6 +9,7 @@ import 'package:mysues/theme/app_theme.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:mysues/services/widget_service.dart';
 import 'services/schedule_service.dart';
+import 'services/image_picker_service.dart';
 import 'screens/splash_screen.dart';
 import 'screens/main_entry_screen.dart';
 
@@ -33,6 +34,8 @@ void main() async {
 
   // Also update widget on app launch
   WidgetService.updateWidget();
+
+  await ImagePickerService.instance.recoverLostImage();
 
   // Initialize theme service
   final themeService = ThemeService();

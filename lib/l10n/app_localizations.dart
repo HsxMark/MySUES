@@ -2677,7 +2677,7 @@ abstract class AppLocalizations {
   /// No description provided for @avatarUploadFailedWithError.
   ///
   /// In zh, this message translates to:
-  /// **'头像上传失败：{error}'**
+  /// **'头像保存失败：{error}'**
   String avatarUploadFailedWithError(String error);
 
   /// No description provided for @periodNumberWithTime.

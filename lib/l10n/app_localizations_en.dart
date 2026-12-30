@@ -1400,7 +1400,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String avatarUploadFailedWithError(String error) {
-    return 'Failed to upload avatar: $error';
+    return 'Failed to save avatar: $error';
   }
 
   @override

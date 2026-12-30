@@ -451,7 +451,7 @@
   "@extractionFailedWithError": {"placeholders": {"error": {"type": "String"}}},
   "genericErrorWithDetail": "Error: {error}",
   "@genericErrorWithDetail": {"placeholders": {"error": {"type": "String"}}},
-  "avatarUploadFailedWithError": "Failed to upload avatar: {error}",
+  "avatarUploadFailedWithError": "Failed to save avatar: {error}",
   "@avatarUploadFailedWithError": {"placeholders": {"error": {"type": "String"}}},
   "periodNumberWithTime": "Period {period} {time}",
   "@periodNumberWithTime": {"placeholders": {"period": {"type": "int"}, "time": {"type": "String"}}},

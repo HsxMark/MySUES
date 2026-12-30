@@ -4,12 +4,15 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:mysues/l10n/app_localizations.dart';
 import 'package:mysues/screens/settings/display_settings_screen.dart';
 import 'package:mysues/services/local_image_store.dart';
 import 'package:mysues/services/theme_service.dart';
 import 'package:mysues/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/test_image_picker.dart';
 
 /// A valid 1x1 PNG so the store can verify that a pick is decodable.
 final Uint8List _pngBytes = base64Decode(
@@ -91,6 +94,17 @@ void main() {
     expect(find.text('已设置'), findsOneWidget);
     expect(find.text('未设置'), findsNothing);
     expect(find.byType(Image), findsOneWidget);
+    final original = ImagePickerPlatform.instance;
+    final picker = TestImagePicker();
+    ImagePickerPlatform.instance = picker;
+    addTearDown(() => ImagePickerPlatform.instance = original);
+    final previous = ThemeService().backgroundImagePath;
+    await tester.tap(find.text('设置背景图片'));
+    await tester.pump();
+    expect(picker.source, ImageSource.gallery);
+    expect(picker.useAndroidPhotoPicker, isTrue);
+    expect(ThemeService().backgroundImagePath, previous);
+    expect(find.byType(SnackBar), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

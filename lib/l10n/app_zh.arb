@@ -520,7 +520,7 @@
   "@extractionFailedWithError": {"placeholders": {"error": {"type": "String"}}},
   "genericErrorWithDetail": "发生错误：{error}",
   "@genericErrorWithDetail": {"placeholders": {"error": {"type": "String"}}},
-  "avatarUploadFailedWithError": "头像上传失败：{error}",
+  "avatarUploadFailedWithError": "头像保存失败：{error}",
   "@avatarUploadFailedWithError": {"placeholders": {"error": {"type": "String"}}},
   "periodNumberWithTime": "第 {period} 节 {time}",
   "@periodNumberWithTime": {"placeholders": {"period": {"type": "int"}, "time": {"type": "String"}}},

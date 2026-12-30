@@ -41,7 +41,7 @@ The App requests permissions **only when you use the corresponding feature and a
 
 - **Network:** used to access your university's academic-affairs system website and to retrieve/synchronize class schedules, grades, and exam arrangements.
 - **Notifications:** used to send you local notifications for the course/exam reminders you have set. Requested and used only when you enable the relevant reminder feature.
-- **Photo / media library:** used only when you pick an image as your avatar or custom background.
+- **Image selection and local storage:** On Android, the system picker shares only the single image you select for your avatar or background. The app does not need read access to your entire photo library or external storage. Other platforms handle access according to their system requirements. The app keeps a private copy on your device and does not upload it. Replacing the image or clearing app data removes the previous copy without affecting the original.
 
 ### 3. Third-Party Services and Sharing
 
@@ -60,7 +60,7 @@ We do **not** sell, rent, share, transfer, or publicly disclose your personal in
 
 - **View and correct:** You can view and correct the local profile information you entered in "Me" → Profile.
 - **Delete data:** You may delete the class schedules, grades, profile and preference settings saved locally by the App at any time via "Clear All Data" under Settings, together with local files such as your avatar and custom background, and your sign-in session information. **Uninstalling the App also deletes all local data.**
-- **Withdraw consent / refuse:** In the first-launch dialog, you may choose "Disagree and Exit" to stop using the App. You may also turn off independent features such as in-app reminders at any time, or revoke permissions (e.g., notifications, photo library) the App has obtained through your system settings. Withdrawing does not affect features that do not depend on the relevant permission.
+- **Withdraw consent / refuse:** In the first-launch dialog, you may choose "Disagree and Exit" to stop using the App. You may also turn off independent features such as in-app reminders at any time, or revoke permissions (e.g., notifications) the App has obtained through your system settings. Withdrawing does not affect features that do not depend on the relevant permission.
 - **About accounts:** The App maintains no separate account system. The management of your university academic-system account (including deregistration) is governed by your university's rules.
 - **Responding to your requests:** If you have any questions or requests about this policy or your personal information, please contact us as described in Section 8. We will respond to your request within **15 working days** of receiving it.
 

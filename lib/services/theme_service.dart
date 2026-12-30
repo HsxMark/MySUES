@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:mysues/services/local_image_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -86,10 +88,11 @@ class ThemeService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> updateBackgroundImage(String sourcePath) async {
+  Future<File> updateBackgroundImage(String sourcePath) async {
     final file = await LocalImageStore.background.save(sourcePath);
     _backgroundImagePath = file.path;
     notifyListeners();
+    return file;
   }
 
   Future<void> clearBackgroundImage() async {

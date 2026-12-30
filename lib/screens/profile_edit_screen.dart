@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:mysues/services/image_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mysues/l10n/l10n.dart';
 import 'package:mysues/models/student_info.dart';
@@ -55,11 +55,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
     // Load Avatar
     final avatarFile = await LocalImageStore.avatar.load();
-    if (mounted) {
-      setState(() {
-        _avatarFile = avatarFile;
-      });
-    }
+    if (!mounted) return;
+    setState(() => _avatarFile = avatarFile);
 
     // Load Nickname
     setState(() {
@@ -99,18 +96,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   Future<void> _pickAndSaveAvatar() async {
     try {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.image,
+      final savedFile = await ImagePickerService.instance.pickImage(
+        ImagePickTarget.avatar,
       );
-
-      final pickedPath = result?.files.single.path;
-      if (pickedPath != null) {
-        final savedFile = await LocalImageStore.avatar.save(pickedPath);
-        if (!mounted) return;
-        setState(() {
-          _avatarFile = savedFile;
-        });
-      }
+      if (!mounted || savedFile == null) return;
+      setState(() => _avatarFile = savedFile);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

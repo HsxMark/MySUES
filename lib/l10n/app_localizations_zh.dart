@@ -1355,7 +1355,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String avatarUploadFailedWithError(String error) {
-    return '头像上传失败：$error';
+    return '头像保存失败：$error';
   }
 
   @override
