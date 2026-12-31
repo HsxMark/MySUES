@@ -2,7 +2,7 @@
 
 调研日期：2026-12-23
 范围：Flutter、Android 构建工具链、iOS/Xcode、依赖与发布流程。
-状态：阶段 1 已实施，并完成本机 Android 构建、真实发布签名验证和 CI 配置增强；版本规则先以 `1.2.3+8004` 验证，下一发布版本已升为 `1.2.4+8005`，现行规则见 [VERSIONING.md](VERSIONING.md)。iOS/Xcode 27.1/iPhone Duo 与设备回归尚待在对应环境执行。
+状态：当前候选版本为 `1.3.0+8006`。手动工作流仅生成签名的 arm64 APK。下文涉及多架构拆包及 AAB 的内容保留为升级历史，当前交付流程见 [VERSIONING.md](VERSIONING.md)。iOS 和真机回归仍需在对应环境执行。
 
 > 2026-12-23 远端热修：`main` 合并后的首次手动 `Flutter_Android` 在 Linux/JDK 17 下进入 release lint 时失败（`url_launcher_android:lintVitalAnalyzeRelease` 调用 Java 21 才有的 `List.removeLast()`，`NoSuchMethodError`）。本机 JDK 21/25 构建正常；已将 workflow 的 Gradle 运行 JDK 固定为 **Zulu 21**，发布仍编译为 Java/Kotlin 17。下面是升级初期的调研记录，其中“CI 保留 JDK17”已被这次实测修正。
 
@@ -236,7 +236,7 @@ AGP 9 默认启用内置 Kotlin 和新 DSL，但 Flutter 3.50 **仍然**向新�
 |---|---|
 | [gradle-wrapper.properties](../android/gradle/wrapper/gradle-wrapper.properties) | Gradle 9.5.0 的官方分发包；可添加/更新官方 SHA-256 校验 |
 | [settings.gradle.kts](../android/settings.gradle.kts) | AGP 9.3.1、KGP 2.4.20 |
-| [android.yml](../.github/workflows/android.yml) | Flutter 3.50.4、测试、per-ABI versionCode 校验；已实施 |
+| [android.yml](../.github/workflows/android.yml) | Flutter 3.50.4、测试、arm64 ABI 与全局版本码校验；已实施 |
 | IDE Gradle JDK | 选择 JDK 21 或 JDK 25；不要把本机绝对路径写进提交的 `gradle.properties` |
 
 同时明确保留：
@@ -281,11 +281,12 @@ AGP 9 默认启用内置 Kotlin 和新 DSL，但 Flutter 3.50 **仍然**向新�
 | A0 | 升级前基线：当前栈构建 release split APK；保存版本码、ABI、签名摘要、关键日志 | 有可比较基线，基线安全密钥不入库 |
 | A1 | 本机及 CI 版本探测：`flutter --version`、`flutter doctor -v`、Gradle `--version`、Gradle 依赖报告 | Flutter 3.50.4 / Dart 3.14.4；Gradle 9.5.0；AGP 9.3.1；KGP 2.4.20；运行 JVM 符合目标；无版本错误 |
 | A2 | 删除临时构建输出后的 clean 配置/构建：debug 和 profile | 配置阶段无异常、无未解释的脚本错误；debug/profile 可安装启动 |
-| A3 | release：`flutter build apk --release --split-per-abi` | 三个 ABI APK 均成功；产物位置符合 Flutter 标准；签名有效 |
-| A4 | 逐 APK 检查 versionCode | 对 base 4003：`armeabi-v7a=5003`、`arm64-v8a=6003`、`x86_64=8003`；不能重复/溢出/退回旧最大值；如实际基线号不同按相同偏移核对 |
-| A5 | 检查 APK 中 ABI、版本名、权限、最低/目标 SDK、是否误带 universal | 每个 split 只含预期 ABI；versionName 1.2.2；compile/target 不被无意改变；权限仅预期差异 |
+| A3 | `flutter build apk --release --target-platform android-arm64` | 生成单个签名 APK |
+| A4 | 检查 versionCode | 与 `pubspec.yaml` 全局构建号一致，当前为 8006 |
+| A5 | 检查 ABI、版本名、权限、最低及目标 SDK | 仅 arm64-v8a，版本 1.3.0，权限与 SDK 变更符合预期 |
+
 | A6 | release 依赖图 | `androidx.glance` 全部仍为 1.1.1；WorkManager、coroutines、AndroidX、Kotlin 标准库解析版本与基线相比有明确记录；没有意外 alpha/更高 compileSdk 要求 |
-| A7 | 真实签名发布流程（Android workflow secrets 或等价环境） | 手动 workflow 产出签名的三个 APK，可上传、覆盖升级；缓存命中/冷缓存都成功 |
+| A7 | 真实签名发布流程（Android workflow secrets 或等价环境） | 手动 workflow 产出签名的单个 arm64 APK，可上传、覆盖升级；缓存命中/冷缓存都成功 |
 | A8 | 发布 JDK 21 完整构建；本地 JDK 25 构建复核 | 两者均通过；JDK 17 在 AGP 9.3.1 lint 实测失败，不用于发布；`compileOptions`/`jvmTarget` 仍为17 |
 | A9 | Gradle 告警审阅（`--warning-mode=all` 或等价） | 无来自本项目的致命弃用；第三方 opt-out 造成已知 warning 有记录，不以静默忽略收场 |
 | A10 | 生成 wrapper 后核验 | 生成的文件被 gitignore；distribution 与预期一致；不提交 keystore/key.properties/local.properties |
@@ -338,7 +339,7 @@ AGP 9 默认启用内置 Kotlin 和新 DSL，但 Flutter 3.50 **仍然**向新�
 | I2 | CocoaPods 回退：确认 `flutter_local_notifications` 与 `flutter_secure_app` 被 Pods 管理；清 `Pods`/DerivedData 重建 | Podfile 自定义最低部署目标修复生效；SwiftPM/CocoaPods 共同解析成功；不存在重复符号/链接冲突 |
 | I3 | `flutter build ios --no-codesign` 的 debug/release，或模拟器构建 | 两种模式均链接成功；无 Swift 并发/部署目标/Xcode27 lipo 新错误 |
 | I4 | 真实签名 `flutter build ipa --release`/Archive + App Store Connect 校验 | Runner 与 `ScheduleWidget` 两个 target 均签名；team、bundle ID、App Group、entitlements、Privacy Manifest 正确 |
-| I5 | 检查 IPA/archive：版本 1.2.2、build 4003、ABI/架构、SDK 版本、签名有效性 | 版本号一致，无调试 entitlement；主程序用 iOS27.1+ SDK；不包含调试符号/无用架构问题 |
+| I5 | 检查 IPA/archive：版本 1.3.0、build 8006、ABI/架构、SDK 版本、签名有效性 | 版本号一致，无调试 entitlement；主程序用 iOS27.1+ SDK；不包含调试符号/无用架构问题 |
 | I6 | 上传 TestFlight，旧版→新版升级，普通 iPhone/iPad 及 iPhone Duo 真机 | 启动、登录/导入、通知、小组件、后台、文件/分享、WebView 均可用；不崩溃、不白屏；实际显示延伸至完整可用屏幕 |
 | I7 | 所有 Duo 姿态与截图 | 按 6.3 通过；准备 App Store Connect 所需 Duo 截图与预览，确认商品页优化徽标/预览；满足 2027-04 起强制截图要求 |
 
@@ -361,7 +362,7 @@ AGP 9 默认启用内置 Kotlin 和新 DSL，但 Flutter 3.50 **仍然**向新�
 ## 8. 最终建议
 
 - **必须做**：把 Android 工具链从 8.14/8.11.1/2.2.20 升级到 Gradle 9.5.0 / AGP 9.3.1 / KGP 2.4.20，同时把 CI 和开发机统一到 Flutter 3.50.4；保留 Java/Kotlin 目标17、两个 AGP 兼容开关和 Glance 版本约束。
-- **必须测**：Android 三 ABI 的 release split APK、真实签名、覆盖升级、小组件/通知/WorkManager/WebView 等原生闭环；iOS 在 Apple Silicon Mac+Xcode27.1 的真实签名 IPA、SwiftPM+CocoaPods 混合构建、TestFlight 以及 Duo 全姿态/状态保持。
+- **必须测**：Android arm64 release APK、真实签名、覆盖升级、小组件/通知/WorkManager/WebView 等原生闭环；iOS 在 Apple Silicon Mac+Xcode27.1 的真实签名 IPA、SwiftPM+CocoaPods 混合构建、TestFlight 以及 Duo 全姿态/状态保持。
 - **不要误判**：Gradle 升级不能替代 iOS/Xcode 更新，也不能自动解决 Flutter 自绘 UI 的大屏/折叠布局，更不能弥补 Flutter stable 尚缺的 Duo 铰链数据。
 - **分阶段**：先建立绿色工具链基线，再做 iOS UI/Duo 产品适配与 Material/Cupertino、内置 Kotlin/新 DSL、SwiftPM-only、插件大版本等独立迁移。这样每次只有一个主要风险维度，后续每个 Flutter stable 都有明确的升级和回归入口。
 

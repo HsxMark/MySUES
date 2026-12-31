@@ -16,7 +16,7 @@ My SUES is a free, ad-free, open-source course schedule app for students. It bri
 - **Grades & GPA**: Scores, credits and GPA summarised by semester, with semester and overall GPA calculated automatically.
 - **Exams**: Exam times and locations in one list, with reminders before each exam.
 - **Home screen widget**: See today's classes without opening the app.
-- **Class reminders**: A notification 15 minutes before each class.
+- **Class reminders**: Get notified 1–120 minutes before class (default 15 minutes). Reminders follow your timetable in Shanghai time.
 - **Personalisation**: Dark mode, custom appearance and a bilingual Chinese/English interface.
 - **Data & privacy**: Import your schedule, grades and exams from the academic system; data is stored locally and can be cleared at any time.
 
@@ -28,7 +28,7 @@ This project is developed using the Google [Flutter](https://flutter.dev) framew
 - **Networking**: [dio](https://pub.dev/packages/dio), [cookie_jar](https://pub.dev/packages/cookie_jar)
 - **WebView**: [webview_flutter](https://pub.dev/packages/webview_flutter)
 - **Local Storage**: [shared_preferences](https://pub.dev/packages/shared_preferences)
-- **File Picker**: [file_picker](https://pub.dev/packages/file_picker)
+- **File and image selection**: [file_picker](https://pub.dev/packages/file_picker), [image_picker](https://pub.dev/packages/image_picker)
 
 ## 🚀 Quick Start
 

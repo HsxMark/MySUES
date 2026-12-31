@@ -16,7 +16,7 @@ MySUES 是由独立开发者制作的一款校园生活助手 App。旨在为在
 - **成绩绩点**：按学期汇总各科成绩、学分与绩点，自动计算学期 GPA 与总平均绩点。
 - **考试安排**：考试时间与地点集中呈现，支持考前提醒。
 - **桌面小组件**：不打开应用即可查看今日课程。
-- **课程提醒**：上课前 15 分钟推送通知。
+- **课程提醒**：可设置提前 1～120 分钟通知，默认提前 15 分钟，按课表中的北京时间计算。
 - **个性化**：深色模式、自定义外观、中英文双语界面。
 - **数据与隐私**：登录教务系统导入课表、成绩、考试；数据仅存本地，可一键清除。
 
@@ -28,7 +28,7 @@ MySUES 是由独立开发者制作的一款校园生活助手 App。旨在为在
 - **网络请求**: [dio](https://pub.dev/packages/dio), [cookie_jar](https://pub.dev/packages/cookie_jar)
 - **WebView**: [webview_flutter](https://pub.dev/packages/webview_flutter)
 - **本地存储**: [shared_preferences](https://pub.dev/packages/shared_preferences)
-- **文件选择**: [file_picker](https://pub.dev/packages/file_picker)
+- **文件与图片选择**：[file_picker](https://pub.dev/packages/file_picker)、[image_picker](https://pub.dev/packages/image_picker)
 
 ## 🚀 快速开始
 

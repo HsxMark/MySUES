@@ -2,6 +2,13 @@
 
 MySUES follows [Semantic Versioning 2.0.0](http://semver.org/).
 
+## 1.3.0 (Unreleased)
+
+- 🔔 Choose how early to receive class reminders, from 1 to 120 minutes before class. The default is 15 minutes. @HsxMark
+- 🕒 Reminders now follow the start times in your timetable and use Shanghai time even when you travel. Reimporting the same schedule no longer repeats reminders that have already fired. @HsxMark
+- 🖼️ On Android, choose an avatar or timetable background with the system photo picker without granting broad storage access. If Android closes the app during selection, MySUES tries to recover the image when you reopen it. @HsxMark
+- 🛠 The Android workflow now builds a single `arm64-v8a` APK with Flutter 3.50.4 and JDK 21. The build number for 1.3.0 is `8006`. @HsxMark
+
 ## 1.2.4
 
 `2026-12-23`
